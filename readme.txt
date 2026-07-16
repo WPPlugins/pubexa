@@ -5,7 +5,7 @@ Plugin URI: https://pubexa.com/
 Requires at least: 6.2
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.5.8
+Stable tag: 1.5.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -138,6 +138,9 @@ See the "External services" section above for the full list. In short: page cont
 Publisher Terms: https://info.pubexa.com/publisher-terms-of-service/ — Privacy Policy: https://info.pubexa.com/privacy-policy/
 
 == Changelog ==
+
+= 1.5.9 =
+* Plugin URI now points to the plugin's page on pubexa.com.
 
 = 1.5.8 =
 * Plugin header: the Plugin URI now points to the plugin's own information page, and the Author URI to the author's site. The two are distinct.
