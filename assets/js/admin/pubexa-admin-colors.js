@@ -1,0 +1,2 @@
+/* PubExa admin — live colour swatch preview on the Mobile settings page. */
+(function(){var ins=document.querySelectorAll('.fl-ci'),pvs=document.querySelectorAll('.fl-cp'),h=document.getElementById('fl_cj');function s(){h.value=JSON.stringify(Array.from(ins).map(function(e){return e.value;}));}ins.forEach(function(inp,i){inp.addEventListener('input',function(){pvs[i].style.background=inp.value;s();});});})();

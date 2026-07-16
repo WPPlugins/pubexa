@@ -1,0 +1,7 @@
+/* PubExa — desktop leaderboard (970x90). */
+.pubexa-leader{box-sizing:border-box;display:block;width:100%;max-width:970px;height:90px;margin:16px auto;overflow:hidden;transition:height .45s ease,margin .45s ease,opacity .45s ease;}
+.pubexa-leader a{display:block;text-decoration:none;opacity:0;transition:opacity .45s ease;line-height:0;}
+.pubexa-leader.pubexa-leader--in a{opacity:1;}
+.pubexa-leader img{display:block;width:970px;max-width:100%;height:auto;border-radius:8px;}
+.pubexa-leader.pubexa-leader--empty{height:0;margin-top:0;margin-bottom:0;opacity:0;}
+@media (max-width:1024px){.pubexa-leader{display:none!important;}}

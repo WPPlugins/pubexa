@@ -1,0 +1,18 @@
+/* PubExa — native content/ad card row and column. */
+.pubexa-row{max-width:1120px;margin:28px auto;padding:0 16px;box-sizing:border-box;font-family:inherit;}
+.pubexa-row__grid{display:flex;flex-direction:column;gap:18px;}
+.pubexa-row__card{display:flex;flex-direction:column;text-decoration:none;color:inherit;border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow:hidden;background:#fff;}
+.pubexa-row__imgwrap{background:rgba(0,0,0,.05);display:block;width:100%;flex:0 0 auto;}
+.pubexa-row__imgwrap img{width:100%;height:100%;object-fit:cover;display:block;}
+.pubexa-row__body{display:flex;flex-direction:column;padding:14px 18px;box-sizing:border-box;flex:1 1 auto;}
+.pubexa-row__title{font-size:16px;font-weight:600;line-height:1.3;color:inherit;display:block;}
+.pubexa-row__desc{font-size:13px;line-height:1.45;margin-top:6px;color:inherit;opacity:.72;display:block;}
+.pubexa-row__src{font-size:12px;margin-top:auto;padding-top:8px;color:inherit;opacity:.5;}
+.pubexa-row__label{font-size:12px;margin-top:14px;text-align:center;color:inherit;opacity:.42;}
+.pubexa-row__label a{color:inherit;text-decoration:none;}
+
+/* Column units the publisher chose to hide on phones. Replaces the per-instance
+   inline <style> that the old build emitted for each shortcode occurrence. */
+@media (max-width:768px){
+    .pubexa-row--hide-mobile{display:none!important;}
+}

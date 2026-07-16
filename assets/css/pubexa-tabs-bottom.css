@@ -1,0 +1,14 @@
+/* PubExa — bottom tabs (mirror of the top tabs, anchored to the bottom edge). */
+.pubexa-tab-b{
+    position:fixed;bottom:0;left:0;right:0;width:100%;
+    height:var(--fl-h,100px);min-height:100px;max-height:100px;
+    display:flex;align-items:center;gap:8px;padding:0 10px 0 14px;
+    border:1px solid rgba(0,0,0,.09);border-bottom:none;
+    border-radius:16px 16px 0 0;
+    box-shadow:0 -4px 16px rgba(0,0,0,.09),0 -1px 3px rgba(0,0,0,.05);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    text-decoration:none;will-change:transform,opacity;
+    box-sizing:border-box;cursor:pointer;overflow:hidden;
+}
+@media(min-width:1025px){.pubexa-tab-b{display:none!important;}}
+@media(prefers-reduced-motion:reduce){.pubexa-tab-b{transition:none!important;}}
