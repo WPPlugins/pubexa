@@ -59,3 +59,43 @@
         window.addEventListener('scroll', reflow, true);
         window.addEventListener('resize', reflow);
     })();
+
+/* Copy-to-clipboard for the shortcode reference blocks. Delegated, so it also
+   covers any block rendered after this script runs. */
+(function(){
+    function flash(btn, msg){
+        var original = btn.getAttribute('data-label') || btn.textContent;
+        btn.setAttribute('data-label', original);
+        btn.textContent = msg;
+        setTimeout(function(){ btn.textContent = btn.getAttribute('data-label'); }, 1400);
+    }
+    function legacyCopy(text){
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-1000px';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        document.body.removeChild(ta);
+        return ok;
+    }
+    document.addEventListener('click', function(e){
+        var btn = e.target && e.target.closest ? e.target.closest('.pubexa-sc-copy') : null;
+        if (!btn) return;
+        e.preventDefault();
+        var text = btn.getAttribute('data-sc') || '';
+        if (!text) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function(){
+                flash(btn, 'Copied');
+            }).catch(function(){
+                flash(btn, legacyCopy(text) ? 'Copied' : 'Press Ctrl+C');
+            });
+        } else {
+            flash(btn, legacyCopy(text) ? 'Copied' : 'Press Ctrl+C');
+        }
+    });
+})();

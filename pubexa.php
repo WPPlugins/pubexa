@@ -1,9 +1,9 @@
 <?php
 /**
  * Plugin Name:       PubExa
- * Plugin URI:        https://pubexa.com/plugin.html
+ * Plugin URI:        https://info.pubexa.com/
  * Description:       Mobile-first contextual ad tabs on scroll, plus a separate desktop ad unit via the [pubexa_ad] shortcode, automatic insertion, or an Elementor widget. Page-level opt-outs via Elementor Page Settings when Elementor is active. Connects only to the PubExa Ad server.
- * Version:           1.5.9
+ * Version:           1.6.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            PubExa LLC
@@ -12,7 +12,7 @@
  * Text Domain:       pubexa
  */
 if(!defined('ABSPATH')){exit;}
-define('PUBEXA_VERSION','1.5.9');
+define('PUBEXA_VERSION','1.6.0');
 define('PUBEXA_FILE',__FILE__);
 define('PUBEXA_DIR',plugin_dir_path(__FILE__));
 define('PUBEXA_SLUG','pubexa');
@@ -94,6 +94,14 @@ function pubexa_update_settings_hash(){
 
 // ── REGISTER SETTINGS (קבוצה נפרדת לכל טאב) ─────────────────────────────────
 function pubexa_sanitize_cardrow_count($v){$v=absint($v);if($v<1)$v=1;if($v>12)$v=12;return $v;}
+function pubexa_shortcode_width_att($v){
+    $v = trim((string) $v);
+    if ($v === '') return null;                       // not supplied -> use the global setting
+    if (in_array(strtolower($v), array('full','100%','auto'), true)) return 0;  // fill the container
+    return pubexa_sanitize_cardrow_maxwidth($v);
+}
+function pubexa_sanitize_cardrow_shadow($v){$v=strtolower(trim((string)$v));return in_array($v,array('none','soft','medium','strong'),true)?$v:'none';}
+function pubexa_sanitize_cardrow_maxwidth($v){$v=absint($v);if($v===0)return 0;if($v<200)$v=200;if($v>3000)$v=3000;return $v;}
 function pubexa_sanitize_cardrow_placement($v){return in_array($v,array('shortcode_only','auto_before_footer'),true)?$v:'shortcode_only';}
 add_action('admin_init','pubexa_register_settings');
 function pubexa_register_settings(){
@@ -141,6 +149,8 @@ function pubexa_register_settings(){
     foreach([
         'pubexa_cardrow_enabled'   =>['integer','absint',                                 0],
         'pubexa_cardrow_count'     =>['integer','pubexa_sanitize_cardrow_count',          3],
+        'pubexa_cardrow_maxwidth'  =>['integer','pubexa_sanitize_cardrow_maxwidth',         0],
+        'pubexa_cardrow_shadow'    =>['string', 'pubexa_sanitize_cardrow_shadow',      'none'],
         'pubexa_cardrow_placement' =>['string', 'pubexa_sanitize_cardrow_placement','shortcode_only'],
     ] as $k=>$c)
         register_setting('pubexa_postrow',$k,['type'=>$c[0],'sanitize_callback'=>$c[1],'default'=>$c[2],'show_in_rest'=>false]);
@@ -557,6 +567,14 @@ function pubexa_page_postrow(){
     pubexa_admin_topbar('pubexa-postrow');
     pubexa_notice();
     $cr_count = (int) get_option('pubexa_cardrow_count', 3);
+    $cr_maxw  = (int) get_option('pubexa_cardrow_maxwidth', 0);
+    $cr_shadow = pubexa_sanitize_cardrow_shadow(get_option('pubexa_cardrow_shadow','none'));
+    $cr_shadows = array(
+        'none'   => __('None','pubexa'),
+        'soft'   => __('Soft','pubexa'),
+        'medium' => __('Medium','pubexa'),
+        'strong' => __('Strong','pubexa'),
+    );
     $cr_place = get_option('pubexa_cardrow_placement','shortcode_only');
     $cr_places = array(
         'shortcode_only'     => array(__('Manual (shortcode)','pubexa'),           __('The row appears only where you place [pubexa_row].','pubexa')),
@@ -593,6 +611,32 @@ function pubexa_page_postrow(){
         </div>
     </div>
 
+    <!-- ROW WIDTH -->
+    <div class="ff-section">
+        <div class="ff-section-label"><span><?php esc_html_e('Row width','pubexa');?></span></div>
+        <div class="ff-section-content">
+            <div class="ff-field" style="padding-top:16px;padding-bottom:16px;">
+                <input type="number" name="pubexa_cardrow_maxwidth" class="ff-input" style="max-width:140px;" min="0" max="3000" step="10" value="<?php echo esc_attr($cr_maxw);?>" placeholder="0">
+                <div class="ff-field-hint" style="margin-top:8px;"><?php esc_html_e('Maximum width of the card row, in pixels. Leave 0 (the default) and the row simply fills whatever container you place it in — the usual choice with a page builder. Set a number to cap it, which is useful on themes where the content area has no width limit of its own.','pubexa');?></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CARD SHADOW -->
+    <div class="ff-section">
+        <div class="ff-section-label"><span><?php esc_html_e('Card shadow','pubexa');?></span></div>
+        <div class="ff-section-content">
+            <div class="ff-field" style="padding-top:16px;padding-bottom:16px;">
+                <select name="pubexa_cardrow_shadow" class="ff-input" style="max-width:200px;">
+                    <?php foreach($cr_shadows as $val=>$lab): ?>
+                    <option value="<?php echo esc_attr($val);?>" <?php selected($cr_shadow,$val);?>><?php echo esc_html($lab);?></option>
+                    <?php endforeach; ?>
+                </select>
+                <div class="ff-field-hint" style="margin-top:8px;"><?php esc_html_e('Adds a drop shadow behind each individual card, so the cards lift off the page. In Elementor you can instead use the widget\'s own Cards shadow control, which gives you full colour and blur settings.','pubexa');?></div>
+            </div>
+        </div>
+    </div>
+
     <!-- PLACEMENT -->
     <div class="ff-section">
         <div class="ff-section-label"><span><?php esc_html_e('Placement','pubexa');?></span></div>
@@ -612,13 +656,75 @@ function pubexa_page_postrow(){
             <div class="ff-field" style="padding:14px 0 16px;">
                 <div class="ff-field-hint" style="margin-bottom:8px;"><?php esc_html_e('Shortcode for manual placement:','pubexa');?></div>
                 <code style="display:inline-block;padding:6px 10px;background:#f6f7f7;border:1px solid #e5e5e5;border-radius:6px;font-size:13px;direction:ltr;">[pubexa_row]</code>
+                <div class="ff-field-hint" style="margin-top:8px;"><?php esc_html_e('You can override the settings for a single placement, for example [pubexa_row count="4" width="900"], or width="full" to fill the container.','pubexa');?></div>
             </div>
         </div>
     </div>
 
     </form>
     <?php
+    pubexa_shortcode_reference(array('row','column'), __('Shortcodes for this unit','pubexa'));
     pubexa_admin_close();
+}
+
+/**
+ * Reference block listing the shortcodes a publisher can paste into a page.
+ * Only the four public shortcodes are listed — internal render helpers are
+ * deliberately left out, so nothing here is copied by mistake.
+ */
+function pubexa_shortcode_reference($keys, $heading = '') {
+    $all = array(
+        'row' => array(
+            'code' => '[pubexa_row]',
+            'desc' => __('The post card row, using the number of cards and the width set on this page.', 'pubexa'),
+            'opts' => '[pubexa_row count="4" width="900"]',
+        ),
+        'ad' => array(
+            'code' => '[pubexa_ad]',
+            'desc' => __('A standalone card unit you can place anywhere. It ignores the Post row settings, so it always shows where you put it.', 'pubexa'),
+            'opts' => '[pubexa_ad count="3" width="full"]',
+        ),
+        'leader' => array(
+            'code' => '[pubexa_leader]',
+            'desc' => __('A wide 970x90 image banner. Desktop only — it is hidden on phones and tablets.', 'pubexa'),
+            'opts' => '',
+        ),
+        'column' => array(
+            'code' => '[pubexa_column]',
+            'desc' => __('A vertical column of cards, for a sidebar or any narrow container.', 'pubexa'),
+            'opts' => '[pubexa_column count="4" width="300" hide_mobile="0"]',
+        ),
+    );
+    if ($heading === '') $heading = __('Shortcodes', 'pubexa');
+    echo '<div class="ff-section">';
+    echo '<div class="ff-section-label"><span>' . esc_html($heading) . '</span></div>';
+    // One readable size and colour throughout — the default hint style is 12px #aaa,
+    // which is too faint for text a publisher actually has to read and copy.
+    $txt  = 'font-size:13px;line-height:1.6;color:#3c434a;';
+    $code = 'display:inline-block;padding:7px 11px;background:#f6f7f7;border:1px solid #e5e5e5;border-radius:6px;font-size:13px;direction:ltr;color:#1d2327;';
+    $btn  = 'cursor:pointer;padding:6px 12px;font-size:12px;line-height:1.4;background:#f6f7f7;border:1px solid #c3c4c7;border-radius:6px;color:#2c3338;';
+    $lbl  = esc_html__('Copy', 'pubexa');
+    echo '<div class="ff-section-content"><div class="ff-field" style="padding:20px 24px 22px;">';
+    foreach ((array) $keys as $k) {
+        if (!isset($all[$k])) continue;
+        $it = $all[$k];
+        echo '<div style="margin-bottom:22px;">';
+        echo '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">'
+           . '<code style="' . esc_attr($code) . '">' . esc_html($it['code']) . '</code>'
+           . '<button type="button" class="pubexa-sc-copy" style="' . esc_attr($btn) . '" data-sc="' . esc_attr($it['code']) . '">' . $lbl . '</button>'
+           . '</div>';
+        echo '<div style="' . esc_attr($txt) . 'margin-top:8px;">' . esc_html($it['desc']) . '</div>';
+        if ($it['opts'] !== '') {
+            echo '<div style="' . esc_attr($txt) . 'margin-top:8px;">' . esc_html__('Options:', 'pubexa') . '</div>'
+               . '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:5px;">'
+               . '<code style="' . esc_attr($code) . '">' . esc_html($it['opts']) . '</code>'
+               . '<button type="button" class="pubexa-sc-copy" style="' . esc_attr($btn) . '" data-sc="' . esc_attr($it['opts']) . '">' . $lbl . '</button>'
+               . '</div>';
+        }
+        echo '</div>';
+    }
+    echo '<div style="' . esc_attr($txt) . 'padding-top:4px;">' . esc_html__('Paste a shortcode into any post, page, widget or page-builder text block. Use width="full" to fill the container it sits in.', 'pubexa') . '</div>';
+    echo '</div></div></div>';
 }
 
 function pubexa_notice(){
@@ -727,6 +833,7 @@ function pubexa_page_general(){
 
     </form>
     <?php
+    pubexa_shortcode_reference(array('row','ad','leader','column'), __('All shortcodes','pubexa'));
     pubexa_admin_close();
 }
 
@@ -1161,6 +1268,7 @@ function pubexa_page_desktop(){
 
     </form>
     <?php
+    pubexa_shortcode_reference(array('ad','leader'), __('Shortcodes for desktop','pubexa'));
     pubexa_admin_close();
 }
 
@@ -1371,9 +1479,10 @@ function pubexa_shortcode_ad($atts = []) {
     // A manually placed [pubexa_ad] renders a card row (same layout as the post row),
     // with a chosen number of cards. Like [pubexa_column], it follows the card settings
     // and is independent of the automatic-insertion placement.
-    $a = shortcode_atts(['count' => 1], is_array($atts) ? $atts : [], 'pubexa_ad');
+    $a = shortcode_atts(['count' => 1, 'width' => '', 'shadow' => ''], is_array($atts) ? $atts : [], 'pubexa_ad');
     $count = max(1, min(12, (int) $a['count']));
-    return pubexa_render_cardrow('row', $count);
+    $shadow = ($a['shadow'] !== '') ? $a['shadow'] : null;
+    return pubexa_render_cardrow('row', $count, false, pubexa_shortcode_width_att($a['width']), $shadow);
 }
 
 // ── LEADERBOARD SHORTCODE [pubexa_leader] ───────────────────────────────────
@@ -1442,7 +1551,10 @@ function pubexa_shortcode_row($atts = []) {
     if (!(int) get_option('pubexa_cardrow_enabled', 0)) return '';
     if (!pubexa_cards_visible_here()) return '';
     if (get_option('pubexa_cardrow_placement', 'shortcode_only') === 'auto_before_footer') return '';
-    return pubexa_render_cardrow();
+    $a = shortcode_atts(['count' => '', 'width' => '', 'shadow' => ''], is_array($atts) ? $atts : [], 'pubexa_row');
+    $count = ($a['count'] !== '') ? max(1, min(12, (int) $a['count'])) : null;
+    $shadow = ($a['shadow'] !== '') ? $a['shadow'] : null;
+    return pubexa_render_cardrow('row', $count, false, pubexa_shortcode_width_att($a['width']), $shadow);
 }
 
 add_action('get_footer', 'pubexa_cardrow_auto_footer');
@@ -1456,7 +1568,7 @@ function pubexa_cardrow_auto_footer() {
     echo pubexa_render_cardrow(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- returns markup built with esc_attr/wp_json_encode
 }
 
-function pubexa_render_cardrow($mode = 'row', $count_override = null, $hide_mobile = false) {
+function pubexa_render_cardrow($mode = 'row', $count_override = null, $hide_mobile = false, $width_override = null, $shadow_override = null) {
     if (!pubexa_cards_visible_here()) return '';
     $cards_mode = pubexa_cards_mode();   // external | internal | hybrid
     $surl = PUBEXA_SERVER_URL;
@@ -1510,9 +1622,24 @@ function pubexa_render_cardrow($mode = 'row', $count_override = null, $hide_mobi
     $classes = 'pubexa-row';
     if ($mode === 'column' && $hide_mobile) $classes .= ' pubexa-row--hide-mobile';
 
+    // Width: 0 (the default) means "fill the container you were placed in".
+    // A positive value caps the row and keeps it centred, for themes whose
+    // content area has no width limit of its own.
+    $maxw = ($width_override !== null)
+        ? pubexa_sanitize_cardrow_maxwidth($width_override)
+        : (int) get_option('pubexa_cardrow_maxwidth', 0);
+    $style = ($maxw > 0) ? ' style="--pubexa-row-maxw:' . (int) $maxw . 'px;"' : '';
+
+    // Per-card drop shadow. Elementor placements pass 'none' and use the
+    // widget's own shadow control instead, which is far more expressive.
+    $shadow = ($shadow_override !== null)
+        ? pubexa_sanitize_cardrow_shadow($shadow_override)
+        : pubexa_sanitize_cardrow_shadow(get_option('pubexa_cardrow_shadow', 'none'));
+    if ($shadow !== 'none') $classes .= ' pubexa-row--shadow-' . $shadow;
+
     return '<div class="' . esc_attr($classes) . '"'
          . ' data-count="' . esc_attr((string) $count) . '"'
-         . ' data-mode="'  . esc_attr($mode) . '"></div>';
+         . ' data-mode="'  . esc_attr($mode) . '"' . $style . '></div>';
 }
 
 // __ POST COLUMN (sidebar / Elementor) ________________________________________
@@ -1520,10 +1647,11 @@ add_shortcode('pubexa_column', 'pubexa_shortcode_column');
 function pubexa_shortcode_column($atts = []) {
     if (is_admin()) return '';
     if (!pubexa_cards_visible_here()) return '';
-    $a = shortcode_atts(['count' => '', 'hide_mobile' => '1'], $atts, 'pubexa_column');
+    $a = shortcode_atts(['count' => '', 'hide_mobile' => '1', 'width' => '', 'shadow' => ''], $atts, 'pubexa_column');
     $count = ($a['count'] !== '') ? (int) $a['count'] : null;
     $hide_mobile = ((string) $a['hide_mobile'] !== '0');
-    return pubexa_render_cardrow('column', $count, $hide_mobile);
+    $shadow = ($a['shadow'] !== '') ? $a['shadow'] : null;
+    return pubexa_render_cardrow('column', $count, $hide_mobile, pubexa_shortcode_width_att($a['width']), $shadow);
 }
 
 add_action('widgets_init', 'pubexa_register_column_widget');

@@ -1,62 +1,16 @@
-=== PubExa – Contextual Ads & Website Monetization ===
+=== PubExa ===
 Contributors: progameinc
-Tags: ad network, contextual ads, display ads, website monetization, adsense alternative
-Plugin URI: https://pubexa.com/
+Tags: ads, advertising, contextual, monetization, mobile
 Requires at least: 6.2
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.5.9
+Stable tag: 1.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Monetize your WordPress site with contextual ads readers actually click — mobile-first ad tabs that earn 10× the CTR of a banner. No ad code to paste.
+Mobile-first contextual ads for WordPress: scroll-in ad tabs, plus desktop, shortcode and Elementor units, served by the PubExa ad network.
 
 == Description ==
-
-PubExa is built on one number. In a real-world test, its slim scroll-in ad tab earned about 5.2% click-through where a standard display banner earned 0.49% — roughly 10× the clicks. The tab works because it flows with the story and slides in exactly when reader attention peaks, so people engage with it instead of scrolling past. For you that means more revenue from the traffic you already have. And there’s no ad code to paste: PubExa is a contextual ad network that matches ads to each page and pays you a share.
-
-[Visit the demo site →](https://info.pubexa.com/) — open it on your phone to watch the mobile ad tab slide in. On desktop you'll see the content cards instead, since the tab is mobile-first by design.
-
-= Everything PubExa gives you =
-
-Automatic placement — set it once, no shortcodes and no editing pages one by one. Every option here is opt-in: nothing shows until you switch it on, and you decide how many and where.
-
-* Optionally add 1–12 content cards right after the title, before the post body
-* Optionally add cards after the second paragraph, in the middle of the article
-* Optionally add cards after the content, just before the footer
-* Optional automatic desktop ad insertion across your posts — on or off in one click
-* Works on Elementor and other page builders, not just the block editor
-* Full control: hide ads on the home page or on any specific URL, plus a per-page opt-out
-
-Mobile-first scroll-in ad tabs:
-
-* A slim ad tab that slides in from the top as the reader scrolls
-* An optional second tab pinned to the bottom of the screen
-* One-tap dismiss; appears only after a scroll distance you choose
-* Your own colours, opacity, animation and spacing
-
-Manual placement when you want the control:
-
-* [pubexa_ad] shortcode and an Elementor "PubExa Ad" widget for in-content units
-* [pubexa_column] shortcode and a dedicated Elementor widget for a sidebar card column (up to 12 cards)
-
-Your own ads — no account required:
-
-* Text ads, 320×100 image banners, and image promo cards
-* "Promote an article": paste any link and PubExa pulls its image, title and summary into the card for you
-* Activate, pause, reorder and preview every ad from one screen
-
-Earn with the network when you're ready:
-
-* Add your Site ID and switch to Hybrid or Remote to fill placements with paid contextual ads
-* Ads matched to each page's real topic, read live from the page headings
-* A revenue share on the same placements you already set up
-
-Reporting and controls:
-
-* Built-in analytics: impressions, clicks, CTR and country breakdown
-* Consent-ready: a built-in cookie notice, or mark that you run your own
-* Owner self-click protection, so your own visits are never counted
 
 PubExa puts modern, good-looking ads on your WordPress site — and lets you run your own promotions right alongside them — without touching a line of code. It's built mobile-first, it stays out of your readers' way, and your first ad can be live a few minutes after you activate it.
 
@@ -116,7 +70,7 @@ The ad server endpoint is the URL you configure in the plugin settings (the PubE
 
 1. Upload the plugin to the `/wp-content/plugins/` directory, or install it from the Plugins screen in WordPress.
 2. Activate the plugin through the Plugins screen.
-3. Go to the PubExa menu in the admin sidebar and enter your Site ID (create an account at https://pub.pubexa.com/).
+3. Go to the PubExa menu in the admin sidebar and enter your Site ID (create an account at https://pub.pubexa.com/signup).
 4. Choose your ad source and placement settings, and configure any brand-safety blocks you want.
 
 == Frequently Asked Questions ==
@@ -139,8 +93,14 @@ Publisher Terms: https://info.pubexa.com/publisher-terms-of-service/ — Privacy
 
 == Changelog ==
 
-= 1.5.9 =
-* Plugin URI now points to the plugin's page on pubexa.com.
+= 1.6.0 =
+* The card row now fills the container it is placed in by default, instead of being capped at a fixed width. This makes it behave as expected inside page-builder sections, footers and sidebars.
+* Every settings page that affects a placement now lists the shortcodes for it, with a copy button, and the General page lists them all in one place.
+* The Elementor widgets now fill the container they are placed in. Their own size control still caps them when you want a fixed width.
+* New card shadow. In Elementor the widgets gained a Style tab with a full box-shadow control and a corner-radius slider that apply to each individual card. Elsewhere, a Card shadow setting offers Soft, Medium and Strong, and the shortcodes accept a shadow attribute.
+* New "Row width" setting: cap the row at a chosen pixel width, or leave it at 0 to fill the container.
+* The [pubexa_row], [pubexa_ad] and [pubexa_column] shortcodes accept a width attribute, for example [pubexa_row width="900"] or [pubexa_row width="full"], which overrides the setting for that one placement.
+* [pubexa_row] now also accepts a count attribute.
 
 = 1.5.8 =
 * Plugin header: the Plugin URI now points to the plugin's own information page, and the Author URI to the author's site. The two are distinct.
@@ -312,6 +272,9 @@ Publisher Terms: https://info.pubexa.com/publisher-terms-of-service/ — Privacy
 = 1.4.26 =
 * Cards page: "Promote an article" — paste a link and PubExa reads the page's image, title and summary and fills the card form for you to review and save.
 * Image handling: an image that is already on your own site is referenced directly; an image from another site is saved to your Media Library so the card never breaks if the other site goes down.
+
+= 1.4.26 =
+* Cards page: "Promote an article" — paste a link and PubExa pulls the article's image, title and summary into the card form (server-side). The image is saved to your Media Library so the card never depends on an external host. Review and save like any card.
 
 = 1.4.25 =
 * Cards page now has a display control: choose what the post row & sidebar column show — PubExa network ads only, your own cards only, both mixed, or off.

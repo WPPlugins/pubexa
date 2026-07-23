@@ -112,7 +112,7 @@ function pubexa_elementor_define_widget_class() {
                         'auto'   => __('Auto', 'pubexa'),
                         'custom' => __('Custom', 'pubexa'),
                     ],
-                    'description' => __('Auto uses the available space in this section.', 'pubexa'),
+                    'description' => __('Auto fills the width of the container you placed this widget in — the usual choice. Custom caps it at a fixed size.', 'pubexa'),
                 ]
             );
 
@@ -156,6 +156,41 @@ function pubexa_elementor_define_widget_class() {
             );
 
             $this->end_controls_section();
+
+            // Cards — a real Elementor shadow control that targets each card,
+            // not just the outer box. The cards are injected by the plugin's
+            // script, but Elementor's generated CSS is static, so it applies
+            // to them as soon as they render.
+            if (class_exists('\\Elementor\\Group_Control_Box_Shadow')) {
+                $this->start_controls_section(
+                    'section_pubexa_cards_style',
+                    [
+                        'label' => __('Cards', 'pubexa'),
+                        'tab'   => \Elementor\Controls_Manager::TAB_STYLE,
+                    ]
+                );
+                $this->add_group_control(
+                    \Elementor\Group_Control_Box_Shadow::get_type(),
+                    [
+                        'name'     => 'pubexa_card_shadow',
+                        'label'    => __('Card shadow', 'pubexa'),
+                        'selector' => '{{WRAPPER}} .pubexa-row__card',
+                    ]
+                );
+                $this->add_control(
+                    'pubexa_card_radius',
+                    [
+                        'label'      => __('Card corner radius', 'pubexa'),
+                        'type'       => \Elementor\Controls_Manager::SLIDER,
+                        'size_units' => ['px'],
+                        'range'      => ['px' => ['min' => 0, 'max' => 40]],
+                        'selectors'  => [
+                            '{{WRAPPER}} .pubexa-row__card' => 'border-radius: {{SIZE}}{{UNIT}};',
+                        ],
+                    ]
+                );
+                $this->end_controls_section();
+            }
         }
 
         protected function render() {
@@ -189,7 +224,11 @@ function pubexa_elementor_define_widget_class() {
                 return;
             }
 
-            $inner = do_shortcode('[pubexa_ad count="' . $count . '"]');
+            // Inside a page builder the container is the width control, so Auto
+            // always fills it and ignores the site-wide Row width setting.
+            // Custom passes its own cap straight through to the ad unit.
+            $w_att = ($size === 'custom') ? (int) $w : 'full';
+            $inner = do_shortcode('[pubexa_ad count="' . $count . '" width="' . esc_attr($w_att) . '" shadow="none"]');
 
             if ($size === 'custom') {
                 // Soft constraints — max-width / min-height. The ad unit sizes
@@ -262,6 +301,37 @@ function pubexa_elementor_define_widget_class() {
             );
 
             $this->end_controls_section();
+
+            if (class_exists('\\Elementor\\Group_Control_Box_Shadow')) {
+                $this->start_controls_section(
+                    'section_pubexa_cards_style',
+                    [
+                        'label' => __('Cards', 'pubexa'),
+                        'tab'   => \Elementor\Controls_Manager::TAB_STYLE,
+                    ]
+                );
+                $this->add_group_control(
+                    \Elementor\Group_Control_Box_Shadow::get_type(),
+                    [
+                        'name'     => 'pubexa_card_shadow',
+                        'label'    => __('Card shadow', 'pubexa'),
+                        'selector' => '{{WRAPPER}} .pubexa-row__card',
+                    ]
+                );
+                $this->add_control(
+                    'pubexa_card_radius',
+                    [
+                        'label'      => __('Card corner radius', 'pubexa'),
+                        'type'       => \Elementor\Controls_Manager::SLIDER,
+                        'size_units' => ['px'],
+                        'range'      => ['px' => ['min' => 0, 'max' => 40]],
+                        'selectors'  => [
+                            '{{WRAPPER}} .pubexa-row__card' => 'border-radius: {{SIZE}}{{UNIT}};',
+                        ],
+                    ]
+                );
+                $this->end_controls_section();
+            }
         }
 
         protected function render() {
@@ -289,7 +359,8 @@ function pubexa_elementor_define_widget_class() {
                 return;
             }
 
-            echo '<div class="pubexa-elementor-column">' . do_shortcode('[pubexa_column count="' . $count . '" hide_mobile="' . $hide_mobile . '"]') . '</div>';
+            // Same rule as the Ad widget: in a page builder the container decides the width.
+            echo '<div class="pubexa-elementor-column">' . do_shortcode('[pubexa_column count="' . $count . '" hide_mobile="' . $hide_mobile . '" width="full" shadow="none"]') . '</div>';
         }
     }
 
