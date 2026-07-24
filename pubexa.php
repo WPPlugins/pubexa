@@ -3,7 +3,7 @@
  * Plugin Name:       PubExa
  * Plugin URI:        https://info.pubexa.com/
  * Description:       Mobile-first contextual ad tabs on scroll, plus a separate desktop ad unit via the [pubexa_ad] shortcode, automatic insertion, or an Elementor widget. Page-level opt-outs via Elementor Page Settings when Elementor is active. Connects only to the PubExa Ad server.
- * Version:           1.6.0
+ * Version:           1.6.1
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            PubExa LLC
@@ -12,7 +12,7 @@
  * Text Domain:       pubexa
  */
 if(!defined('ABSPATH')){exit;}
-define('PUBEXA_VERSION','1.6.0');
+define('PUBEXA_VERSION','1.6.1');
 define('PUBEXA_FILE',__FILE__);
 define('PUBEXA_DIR',plugin_dir_path(__FILE__));
 define('PUBEXA_SLUG','pubexa');
@@ -703,7 +703,6 @@ function pubexa_shortcode_reference($keys, $heading = '') {
     $txt  = 'font-size:13px;line-height:1.6;color:#3c434a;';
     $code = 'display:inline-block;padding:7px 11px;background:#f6f7f7;border:1px solid #e5e5e5;border-radius:6px;font-size:13px;direction:ltr;color:#1d2327;';
     $btn  = 'cursor:pointer;padding:6px 12px;font-size:12px;line-height:1.4;background:#f6f7f7;border:1px solid #c3c4c7;border-radius:6px;color:#2c3338;';
-    $lbl  = esc_html__('Copy', 'pubexa');
     echo '<div class="ff-section-content"><div class="ff-field" style="padding:20px 24px 22px;">';
     foreach ((array) $keys as $k) {
         if (!isset($all[$k])) continue;
@@ -711,14 +710,14 @@ function pubexa_shortcode_reference($keys, $heading = '') {
         echo '<div style="margin-bottom:22px;">';
         echo '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">'
            . '<code style="' . esc_attr($code) . '">' . esc_html($it['code']) . '</code>'
-           . '<button type="button" class="pubexa-sc-copy" style="' . esc_attr($btn) . '" data-sc="' . esc_attr($it['code']) . '">' . $lbl . '</button>'
+           . '<button type="button" class="pubexa-sc-copy" style="' . esc_attr($btn) . '" data-sc="' . esc_attr($it['code']) . '">' . esc_html__('Copy', 'pubexa') . '</button>'
            . '</div>';
         echo '<div style="' . esc_attr($txt) . 'margin-top:8px;">' . esc_html($it['desc']) . '</div>';
         if ($it['opts'] !== '') {
             echo '<div style="' . esc_attr($txt) . 'margin-top:8px;">' . esc_html__('Options:', 'pubexa') . '</div>'
                . '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:5px;">'
                . '<code style="' . esc_attr($code) . '">' . esc_html($it['opts']) . '</code>'
-               . '<button type="button" class="pubexa-sc-copy" style="' . esc_attr($btn) . '" data-sc="' . esc_attr($it['opts']) . '">' . $lbl . '</button>'
+               . '<button type="button" class="pubexa-sc-copy" style="' . esc_attr($btn) . '" data-sc="' . esc_attr($it['opts']) . '">' . esc_html__('Copy', 'pubexa') . '</button>'
                . '</div>';
         }
         echo '</div>';

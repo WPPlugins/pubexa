@@ -4,7 +4,7 @@ Tags: ads, advertising, contextual, monetization, mobile
 Requires at least: 6.2
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.6.0
+Stable tag: 1.6.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -92,6 +92,9 @@ See the "External services" section above for the full list. In short: page cont
 Publisher Terms: https://info.pubexa.com/publisher-terms-of-service/ — Privacy Policy: https://info.pubexa.com/privacy-policy/
 
 == Changelog ==
+
+= 1.6.1 =
+* Fixed two output-escaping warnings raised by Plugin Check, in the copy buttons on the shortcode reference blocks.
 
 = 1.6.0 =
 * The card row now fills the container it is placed in by default, instead of being capped at a fixed width. This makes it behave as expected inside page-builder sections, footers and sidebars.
