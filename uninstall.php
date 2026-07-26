@@ -24,7 +24,18 @@ function pubexa_run_uninstall(){
 	             'pubexa_animation','pubexa_animation_bottom','pubexa_bg_opacity',
 	             'pubexa_colors','pubexa_blocked_categories','pubexa_custom_blocked',
 	             'pubexa_settings_hash','pubexa_db_version','pubexa_header_offset',
-	             'pubexa_hide_attribution'] as $o){
+	             'pubexa_hide_attribution','pubexa_install_id','pubexa_hide_on_home',
+	             'pubexa_cookie_mode','pubexa_cookie_text','pubexa_cookie_url','pubexa_privacy_url',
+	             'pubexa_desktop_enabled','pubexa_desktop_placement',
+	             'pubexa_desktop_auto_pos_before_content','pubexa_desktop_auto_pos_after_paragraph_2',
+	             'pubexa_desktop_auto_pos_after_content','pubexa_desktop_pos_before_count',
+	             'pubexa_desktop_pos_para2_count','pubexa_desktop_pos_after_count',
+	             'pubexa_desktop_skip_home','pubexa_desktop_skip_posts','pubexa_desktop_skip_pages',
+	             'pubexa_desktop_skip_archives','pubexa_desktop_prefer_shortcode',
+	             'pubexa_desktop_exclude_urls',
+	             'pubexa_cardrow_enabled','pubexa_cardrow_count','pubexa_cardrow_maxwidth',
+	             'pubexa_cardrow_shadow','pubexa_cardrow_placement',
+	             'pubexa_cards_mode','pubexa_cards_hide_home','pubexa_cards_hide_urls'] as $o){
 	        delete_option($o);
 	        if(is_multisite())delete_site_option($o);
 	    }

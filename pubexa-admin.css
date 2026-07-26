@@ -407,3 +407,8 @@ span.ff-tip.ff-tip-corner{ float:right; margin:2px 2px 0 12px; }
 .ff-tip .ff-tip-pop .ff-tip-row{ display:block; margin-top:11px; }
 .ff-tip .ff-tip-pop .ff-tip-row:first-child{ margin-top:0; }
 @media(max-width:782px){ .ff-tip .ff-tip-pop{ max-width:250px; } }
+
+/* Transfer page: the topbar Save/Discard buttons target the settings form,
+   which this page does not have — hide them so they cannot be clicked. */
+body.pubexa_page_pubexa-transfer .ff-btn-save,
+body.pubexa_page_pubexa-transfer .ff-btn-discard { display: none; }

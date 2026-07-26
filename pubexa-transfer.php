@@ -1,0 +1,498 @@
+<?php
+/**
+ * PubExa — Transfer (export / import a site's setup)
+ *
+ * Lets a publisher copy an existing site's PubExa configuration and Local Ads
+ * onto another WordPress site, without the two sites talking to each other:
+ * one site writes a .json file, the other reads it.
+ *
+ * Deliberately NEVER travels: pubexa_site_id (the connection identity). Copying
+ * it would make the new site report as the old one.
+ */
+
+if ( ! defined( 'ABSPATH' ) ) { exit; }
+
+define( 'PUBEXA_TRANSFER_FORMAT', 1 );
+
+/**
+ * Every option that may travel, mapped to the sanitizer used on import.
+ * Mirrors pubexa_register_settings() plus the few unregistered display options.
+ * pubexa_site_id / pubexa_install_id / pubexa_settings_hash / pubexa_db_version
+ * are intentionally absent — they are per-install identity or derived state.
+ */
+function pubexa_transfer_option_map() {
+	return array(
+		// General (connection-adjacent, safe to share).
+		'pubexa_cookie_mode'                        => 'pubexa_sanitize_cookie_mode',
+		'pubexa_cookie_text'                        => 'sanitize_text_field',
+		'pubexa_privacy_url'                        => 'esc_url_raw',
+		'pubexa_cookie_url'                         => 'esc_url_raw',
+		// Mobile.
+		'pubexa_ad_source'                          => 'pubexa_sanitize_source',
+		'pubexa_hide_on_home'                       => 'absint',
+		'pubexa_header_offset'                      => 'absint',
+		'pubexa_scroll_gap'                         => 'pubexa_sanitize_scroll_gap',
+		'pubexa_tab_height'                         => 'pubexa_sanitize_tab_height',
+		'pubexa_animation'                          => 'pubexa_sanitize_animation',
+		'pubexa_animation_bottom'                   => 'pubexa_sanitize_anim_bottom',
+		'pubexa_bg_opacity'                         => 'pubexa_sanitize_opacity',
+		'pubexa_colors'                             => 'pubexa_sanitize_colors',
+		// Desktop.
+		'pubexa_desktop_enabled'                    => 'absint',
+		'pubexa_desktop_placement'                  => 'pubexa_sanitize_desktop_placement',
+		'pubexa_desktop_auto_pos_before_content'    => 'absint',
+		'pubexa_desktop_auto_pos_after_paragraph_2' => 'absint',
+		'pubexa_desktop_auto_pos_after_content'     => 'absint',
+		'pubexa_desktop_pos_before_count'           => 'pubexa_sanitize_cardrow_count',
+		'pubexa_desktop_pos_para2_count'            => 'pubexa_sanitize_cardrow_count',
+		'pubexa_desktop_pos_after_count'            => 'pubexa_sanitize_cardrow_count',
+		'pubexa_desktop_skip_home'                  => 'absint',
+		'pubexa_desktop_skip_posts'                 => 'absint',
+		'pubexa_desktop_skip_pages'                 => 'absint',
+		'pubexa_desktop_skip_archives'              => 'absint',
+		'pubexa_desktop_prefer_shortcode'           => 'absint',
+		'pubexa_desktop_exclude_urls'               => 'pubexa_sanitize_desktop_exclude_urls',
+		// Post row.
+		'pubexa_cardrow_enabled'                    => 'absint',
+		'pubexa_cardrow_count'                      => 'pubexa_sanitize_cardrow_count',
+		'pubexa_cardrow_maxwidth'                   => 'pubexa_sanitize_cardrow_maxwidth',
+		'pubexa_cardrow_shadow'                     => 'pubexa_sanitize_cardrow_shadow',
+		'pubexa_cardrow_placement'                  => 'pubexa_sanitize_cardrow_placement',
+		// Cards page (registered outside the four groups).
+		'pubexa_cards_mode'                         => 'sanitize_text_field',
+		'pubexa_cards_hide_home'                    => 'absint',
+		'pubexa_cards_hide_urls'                    => 'sanitize_textarea_field',
+	);
+}
+
+/** Local ads columns that travel. id / created_at / updated_at are regenerated. */
+function pubexa_transfer_ad_columns() {
+	return array( 'title', 'ad_text', 'ad_text2', 'url', 'ad_type', 'image_url', 'new_tab', 'nofollow', 'status' );
+}
+
+// ── MENU ──────────────────────────────────────────────────────────────────────
+
+add_action( 'admin_menu', 'pubexa_transfer_menu', 11 );
+function pubexa_transfer_menu() {
+	add_submenu_page(
+		PUBEXA_SLUG,
+		__( 'Transfer', 'pubexa' ),
+		__( 'Transfer', 'pubexa' ),
+		'manage_options',
+		'pubexa-transfer',
+		'pubexa_page_transfer'
+	);
+}
+
+// ── EXPORT ────────────────────────────────────────────────────────────────────
+
+add_action( 'admin_post_pubexa_transfer_export', 'pubexa_transfer_handle_export' );
+function pubexa_transfer_handle_export() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( esc_html__( 'You do not have permission to export PubExa settings.', 'pubexa' ) );
+	}
+	check_admin_referer( 'pubexa_transfer_export' );
+
+	$with_images = ! empty( $_POST['pubexa_with_images'] );
+
+	$settings = array();
+	foreach ( array_keys( pubexa_transfer_option_map() ) as $opt ) {
+		$val = get_option( $opt, null );
+		if ( null !== $val ) {
+			$settings[ $opt ] = $val;
+		}
+	}
+
+	$payload = array(
+		'format'      => PUBEXA_TRANSFER_FORMAT,
+		'plugin'      => 'pubexa',
+		'version'     => PUBEXA_VERSION,
+		'exported_at' => gmdate( 'c' ),
+		'source_site' => home_url(),
+		'settings'    => $settings,
+		'local_ads'   => pubexa_transfer_collect_ads( $with_images ),
+	);
+
+	$json = wp_json_encode( $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+	if ( false === $json ) {
+		wp_die( esc_html__( 'Could not build the export file.', 'pubexa' ) );
+	}
+
+	$host = wp_parse_url( home_url(), PHP_URL_HOST );
+	$name = 'pubexa-setup-' . sanitize_file_name( (string) $host ) . '-' . gmdate( 'Ymd' ) . '.json';
+
+	nocache_headers();
+	header( 'Content-Type: application/json; charset=utf-8' );
+	header( 'Content-Disposition: attachment; filename="' . $name . '"' );
+	header( 'Content-Length: ' . strlen( $json ) );
+	echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON file download, not HTML output.
+	exit;
+}
+
+/** Read every local ad; optionally inline each image as base64 so the file is self-contained. */
+function pubexa_transfer_collect_ads( $with_images ) {
+	global $wpdb;
+	$table = $wpdb->prefix . 'pubexa_local_ads';
+	$cols  = pubexa_transfer_ad_columns();
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- one-off admin export from the plugin's own table; name bound with %i.
+	$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY id ASC', $table ), ARRAY_A );
+	if ( empty( $rows ) ) {
+		return array();
+	}
+
+	$out = array();
+	foreach ( $rows as $row ) {
+		$ad = array();
+		foreach ( $cols as $c ) {
+			$ad[ $c ] = isset( $row[ $c ] ) ? $row[ $c ] : '';
+		}
+		if ( $with_images && ! empty( $ad['image_url'] ) ) {
+			$blob = pubexa_transfer_inline_image( $ad['image_url'] );
+			if ( $blob ) {
+				$ad['image_data'] = $blob['data'];
+				$ad['image_name'] = $blob['name'];
+				$ad['image_mime'] = $blob['mime'];
+			}
+		}
+		$out[] = $ad;
+	}
+	return $out;
+}
+
+/** Fetch one image and return it base64-encoded, or false. Capped so an export cannot balloon. */
+function pubexa_transfer_inline_image( $url ) {
+	$max = 2 * MB_IN_BYTES;
+
+	$path = pubexa_transfer_local_path( $url );
+	if ( $path && file_exists( $path ) && filesize( $path ) <= $max ) {
+		$bytes = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading a local uploads file we just resolved.
+	} else {
+		$res = wp_remote_get( $url, array( 'timeout' => 15 ) );
+		if ( is_wp_error( $res ) || 200 !== wp_remote_retrieve_response_code( $res ) ) {
+			return false;
+		}
+		$bytes = wp_remote_retrieve_body( $res );
+		if ( strlen( $bytes ) > $max ) {
+			return false;
+		}
+	}
+	if ( ! $bytes ) {
+		return false;
+	}
+
+	$name = sanitize_file_name( basename( wp_parse_url( $url, PHP_URL_PATH ) ) );
+	if ( '' === $name ) {
+		$name = 'pubexa-image';
+	}
+	$type = wp_check_filetype( $name );
+	$mime = ! empty( $type['type'] ) ? $type['type'] : '';
+	if ( ! $mime || 0 !== strpos( $mime, 'image/' ) ) {
+		return false;
+	}
+
+	return array(
+		'data' => base64_encode( $bytes ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- transport encoding for an export file, not obfuscation.
+		'name' => $name,
+		'mime' => $mime,
+	);
+}
+
+/** Map an uploads URL back to a filesystem path, or false if it is not ours. */
+function pubexa_transfer_local_path( $url ) {
+	$up = wp_get_upload_dir();
+	if ( empty( $up['baseurl'] ) || empty( $up['basedir'] ) ) {
+		return false;
+	}
+	if ( 0 !== strpos( $url, $up['baseurl'] ) ) {
+		return false;
+	}
+	$rel = ltrim( substr( $url, strlen( $up['baseurl'] ) ), '/' );
+	if ( false !== strpos( $rel, '..' ) ) {
+		return false;
+	}
+	return trailingslashit( $up['basedir'] ) . $rel;
+}
+
+// ── IMPORT ────────────────────────────────────────────────────────────────────
+
+add_action( 'admin_post_pubexa_transfer_import', 'pubexa_transfer_handle_import' );
+function pubexa_transfer_handle_import() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( esc_html__( 'You do not have permission to import PubExa settings.', 'pubexa' ) );
+	}
+	check_admin_referer( 'pubexa_transfer_import' );
+
+	$back = admin_url( 'admin.php?page=pubexa-transfer' );
+
+	if ( empty( $_FILES['pubexa_file']['tmp_name'] ) || ! is_uploaded_file( sanitize_text_field( wp_unslash( $_FILES['pubexa_file']['tmp_name'] ) ) ) ) {
+		wp_safe_redirect( add_query_arg( 'pubexa_msg', 'nofile', $back ) );
+		exit;
+	}
+
+	$tmp = sanitize_text_field( wp_unslash( $_FILES['pubexa_file']['tmp_name'] ) );
+	$raw = file_get_contents( $tmp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading the just-uploaded temp file.
+	$data = json_decode( (string) $raw, true );
+
+	if ( ! is_array( $data ) || empty( $data['plugin'] ) || 'pubexa' !== $data['plugin'] ) {
+		wp_safe_redirect( add_query_arg( 'pubexa_msg', 'badfile', $back ) );
+		exit;
+	}
+	if ( empty( $data['format'] ) || (int) $data['format'] > PUBEXA_TRANSFER_FORMAT ) {
+		wp_safe_redirect( add_query_arg( 'pubexa_msg', 'newformat', $back ) );
+		exit;
+	}
+
+	$mode        = ( isset( $_POST['pubexa_ads_mode'] ) && 'replace' === $_POST['pubexa_ads_mode'] ) ? 'replace' : 'append';
+	$do_settings = ! empty( $_POST['pubexa_do_settings'] );
+	$do_ads      = ! empty( $_POST['pubexa_do_ads'] );
+
+	$n_set = 0;
+	if ( $do_settings && ! empty( $data['settings'] ) && is_array( $data['settings'] ) ) {
+		$n_set = pubexa_transfer_apply_settings( $data['settings'] );
+	}
+
+	$n_ads = 0;
+	if ( $do_ads && ! empty( $data['local_ads'] ) && is_array( $data['local_ads'] ) ) {
+		$n_ads = pubexa_transfer_apply_ads( $data['local_ads'], $mode );
+	}
+
+	wp_safe_redirect(
+		add_query_arg(
+			array(
+				'pubexa_msg'  => 'done',
+				'pubexa_nset' => (int) $n_set,
+				'pubexa_nads' => (int) $n_ads,
+			),
+			$back
+		)
+	);
+	exit;
+}
+
+/** Write imported settings through the SAME sanitizer each option registers. */
+function pubexa_transfer_apply_settings( $settings ) {
+	$map   = pubexa_transfer_option_map();
+	$count = 0;
+	foreach ( $map as $opt => $sanitizer ) {
+		if ( ! array_key_exists( $opt, $settings ) ) {
+			continue;
+		}
+		$val = $settings[ $opt ];
+		if ( is_array( $val ) || is_object( $val ) ) {
+			continue; // every exportable option is scalar.
+		}
+		if ( is_callable( $sanitizer ) ) {
+			$val = call_user_func( $sanitizer, $val );
+		} else {
+			$val = sanitize_text_field( (string) $val );
+		}
+		update_option( $opt, $val );
+		$count++;
+	}
+	return $count;
+}
+
+/** Insert imported ads, sideloading any embedded image into this site's media library. */
+function pubexa_transfer_apply_ads( $ads, $mode ) {
+	global $wpdb;
+	$table = $wpdb->prefix . 'pubexa_local_ads';
+
+	if ( 'replace' === $mode ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- admin-initiated reset of the plugin's own table; name bound with %i.
+		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i', $table ) );
+	}
+
+	$count = 0;
+	foreach ( $ads as $ad ) {
+		if ( ! is_array( $ad ) ) {
+			continue;
+		}
+
+		$image_url = isset( $ad['image_url'] ) ? esc_url_raw( (string) $ad['image_url'] ) : '';
+		if ( ! empty( $ad['image_data'] ) && ! empty( $ad['image_name'] ) ) {
+			$side = pubexa_transfer_sideload_image( (string) $ad['image_data'], (string) $ad['image_name'] );
+			if ( $side ) {
+				$image_url = $side;
+			}
+		}
+
+		$row = array(
+			'title'     => sanitize_text_field( isset( $ad['title'] ) ? (string) $ad['title'] : '' ),
+			'ad_text'   => sanitize_text_field( isset( $ad['ad_text'] ) ? (string) $ad['ad_text'] : '' ),
+			'ad_text2'  => sanitize_text_field( isset( $ad['ad_text2'] ) ? (string) $ad['ad_text2'] : '' ),
+			'url'       => esc_url_raw( isset( $ad['url'] ) ? (string) $ad['url'] : '' ),
+			'ad_type'   => ( isset( $ad['ad_type'] ) && 'image' === $ad['ad_type'] ) ? 'image' : 'text',
+			'image_url' => $image_url,
+			'new_tab'   => ( isset( $ad['new_tab'] ) && ! $ad['new_tab'] ) ? 0 : 1,
+			'nofollow'  => ( isset( $ad['nofollow'] ) && ! $ad['nofollow'] ) ? 0 : 1,
+			'status'    => ( isset( $ad['status'] ) && 'paused' === $ad['status'] ) ? 'paused' : 'active',
+		);
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- admin-initiated insert into the plugin's own table.
+		$ok = $wpdb->insert( $table, $row, array( '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%s' ) );
+		if ( $ok ) {
+			$count++;
+		}
+	}
+	return $count;
+}
+
+/** Write a base64 image into the media library and return its URL, or false. */
+function pubexa_transfer_sideload_image( $b64, $name ) {
+	$name = sanitize_file_name( $name );
+	if ( '' === $name ) {
+		return false;
+	}
+	$type = wp_check_filetype( $name );
+	if ( empty( $type['type'] ) || 0 !== strpos( $type['type'], 'image/' ) ) {
+		return false;
+	}
+
+	$bytes = base64_decode( $b64, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- decoding our own export payload.
+	if ( false === $bytes || '' === $bytes ) {
+		return false;
+	}
+
+	$up = wp_upload_bits( $name, null, $bytes );
+	if ( ! empty( $up['error'] ) || empty( $up['file'] ) ) {
+		return false;
+	}
+
+	$attach_id = wp_insert_attachment(
+		array(
+			'post_mime_type' => $type['type'],
+			'post_title'     => preg_replace( '/\.[^.]+$/', '', $name ),
+			'post_content'   => '',
+			'post_status'    => 'inherit',
+		),
+		$up['file']
+	);
+	if ( is_wp_error( $attach_id ) || ! $attach_id ) {
+		return $up['url'];
+	}
+
+	require_once ABSPATH . 'wp-admin/includes/image.php';
+	wp_update_attachment_metadata( $attach_id, wp_generate_attachment_metadata( $attach_id, $up['file'] ) );
+
+	return $up['url'];
+}
+
+// ── PAGE ──────────────────────────────────────────────────────────────────────
+
+function pubexa_page_transfer() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+	pubexa_admin_topbar( 'pubexa-transfer' );
+
+	$msg = isset( $_GET['pubexa_msg'] ) ? sanitize_text_field( wp_unslash( $_GET['pubexa_msg'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only status message after a redirect.
+	if ( $msg ) {
+		$nset = isset( $_GET['pubexa_nset'] ) ? absint( $_GET['pubexa_nset'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$nads = isset( $_GET['pubexa_nads'] ) ? absint( $_GET['pubexa_nads'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$text = '';
+		$kind = 'error';
+		if ( 'done' === $msg ) {
+			$kind = 'success';
+			/* translators: 1: number of settings, 2: number of ads */
+			$text = sprintf( __( 'Import finished — %1$d settings and %2$d local ads applied.', 'pubexa' ), $nset, $nads );
+		} elseif ( 'nofile' === $msg ) {
+			$text = __( 'No file was uploaded.', 'pubexa' );
+		} elseif ( 'badfile' === $msg ) {
+			$text = __( 'That file is not a PubExa export.', 'pubexa' );
+		} elseif ( 'newformat' === $msg ) {
+			$text = __( 'That file was made by a newer version of PubExa. Update the plugin first.', 'pubexa' );
+		}
+		if ( $text ) {
+			echo '<div class="notice notice-' . esc_attr( $kind ) . ' is-dismissible"><p>' . esc_html( $text ) . '</p></div>';
+		}
+	}
+	$ads_here = pubexa_transfer_count_ads();
+	?>
+	<div class="ff-section">
+		<div class="ff-section-label"><span><?php esc_html_e( 'Export', 'pubexa' ); ?></span></div>
+		<div class="ff-section-content">
+			<div class="ff-field" style="padding-top:20px;">
+				<div class="ff-field-hint" style="font-size:13px;color:#3c434a;line-height:1.6;">
+					<?php esc_html_e( 'This writes one file holding your PubExa settings and your Local Ads. Import it on another site and that site ends up configured the same way. The two sites never have to reach each other.', 'pubexa' ); ?>
+				</div>
+			</div>
+			<hr class="ff-divider">
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<?php wp_nonce_field( 'pubexa_transfer_export' ); ?>
+				<input type="hidden" name="action" value="pubexa_transfer_export">
+				<div class="ff-field" style="padding-top:16px;">
+					<label>
+						<input type="checkbox" name="pubexa_with_images" value="1" checked>
+						<?php esc_html_e( 'Include the images of image ads inside the file', 'pubexa' ); ?>
+					</label>
+					<?php echo wp_kses_post( pubexa_tip( "Leave this on and the new site stands on its own.\nTurn it off for a much smaller file — but those ads keep loading their images from this site." ) ); ?>
+					<div class="ff-field-hint">
+						<?php
+						/* translators: %d: number of local ads on this site */
+						printf( esc_html__( 'This site currently has %d local ads.', 'pubexa' ), (int) $ads_here );
+						?>
+					</div>
+				</div>
+				<div class="ff-field" style="padding-top:12px;padding-bottom:20px;">
+					<button type="submit" class="button button-primary"><?php esc_html_e( 'Download setup file', 'pubexa' ); ?></button>
+				</div>
+			</form>
+		</div>
+	</div>
+
+	<div class="ff-section">
+		<div class="ff-section-label"><span><?php esc_html_e( 'Import', 'pubexa' ); ?></span></div>
+		<div class="ff-section-content">
+			<form method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<?php wp_nonce_field( 'pubexa_transfer_import' ); ?>
+				<input type="hidden" name="action" value="pubexa_transfer_import">
+				<div class="ff-field" style="padding-top:20px;">
+					<div class="ff-field-label"><?php esc_html_e( 'Setup file', 'pubexa' ); ?></div>
+					<input type="file" name="pubexa_file" accept="application/json,.json" required>
+				</div>
+				<hr class="ff-divider">
+				<div class="ff-field" style="padding-top:16px;">
+					<div class="ff-field-label"><?php esc_html_e( 'What to bring over', 'pubexa' ); ?></div>
+					<label style="display:block;margin-bottom:8px;"><input type="checkbox" name="pubexa_do_settings" value="1" checked> <?php esc_html_e( 'Settings', 'pubexa' ); ?></label>
+					<label style="display:block;"><input type="checkbox" name="pubexa_do_ads" value="1" checked> <?php esc_html_e( 'Local ads', 'pubexa' ); ?></label>
+				</div>
+				<hr class="ff-divider">
+				<div class="ff-field" style="padding-top:16px;">
+					<div class="ff-field-label"><?php esc_html_e( 'Local ads already on this site', 'pubexa' ); ?></div>
+					<label style="display:block;margin-bottom:8px;"><input type="radio" name="pubexa_ads_mode" value="append" checked> <?php esc_html_e( 'Keep them and add the imported ones', 'pubexa' ); ?></label>
+					<label style="display:block;"><input type="radio" name="pubexa_ads_mode" value="replace"> <?php esc_html_e( 'Delete them and use only the imported ones', 'pubexa' ); ?></label>
+				</div>
+				<div class="ff-field" style="padding-top:14px;">
+					<div class="ff-notice ff-notice-warn">
+						<?php esc_html_e( 'Importing settings overwrites the settings on this site and cannot be undone. If you might want a way back, export this site first.', 'pubexa' ); ?>
+					</div>
+				</div>
+				<div class="ff-field" style="padding-top:12px;padding-bottom:20px;">
+					<button type="submit" class="button button-primary"><?php esc_html_e( 'Import file', 'pubexa' ); ?></button>
+				</div>
+			</form>
+		</div>
+	</div>
+
+	<div class="ff-section">
+		<div class="ff-section-label"><span><?php esc_html_e( 'What never travels', 'pubexa' ); ?></span></div>
+		<div class="ff-section-content">
+			<div class="ff-field" style="padding-top:20px;padding-bottom:20px;">
+				<div class="ff-field-hint" style="font-size:13px;color:#3c434a;line-height:1.6;">
+					<?php esc_html_e( 'Your Site ID is never exported. Every site keeps its own connection to PubExa, so earnings always stay with the site that produced them. Statistics stay behind as well — they belong to the site that collected them.', 'pubexa' ); ?>
+				</div>
+			</div>
+		</div>
+	</div>
+	<?php
+	pubexa_admin_close();
+}
+
+/** How many local ads this site has, for the export hint. */
+function pubexa_transfer_count_ads() {
+	global $wpdb;
+	$table = $wpdb->prefix . 'pubexa_local_ads';
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- admin-screen count of the plugin's own table; name bound with %i.
+	return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $table ) );
+}

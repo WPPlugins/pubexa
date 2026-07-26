@@ -4,7 +4,7 @@ Tags: ads, advertising, contextual, monetization, mobile
 Requires at least: 6.2
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.6.1
+Stable tag: 1.6.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -92,6 +92,13 @@ See the "External services" section above for the full list. In short: page cont
 Publisher Terms: https://info.pubexa.com/publisher-terms-of-service/ — Privacy Policy: https://info.pubexa.com/privacy-policy/
 
 == Changelog ==
+
+= 1.6.2 =
+* New Transfer page. Export a site's PubExa settings and Local Ads to a single file, then import that file on another site to reproduce the same setup — useful if you run more than one site and don't want to configure each one from scratch.
+* The export can carry the images of your image ads inside the file, so the new site does not depend on the old one. You can turn that off for a much smaller file.
+* On import you choose whether to bring settings, local ads, or both, and whether the imported ads are added to the existing ones or replace them.
+* Your Site ID is never exported, so each site keeps its own connection and its earnings always stay with the right site.
+* Uninstall now also removes the newer settings that earlier versions left behind when "delete all data" was selected.
 
 = 1.6.1 =
 * Fixed two output-escaping warnings raised by Plugin Check, in the copy buttons on the shortcode reference blocks.

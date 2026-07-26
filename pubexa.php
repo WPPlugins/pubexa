@@ -3,7 +3,7 @@
  * Plugin Name:       PubExa
  * Plugin URI:        https://info.pubexa.com/
  * Description:       Mobile-first contextual ad tabs on scroll, plus a separate desktop ad unit via the [pubexa_ad] shortcode, automatic insertion, or an Elementor widget. Page-level opt-outs via Elementor Page Settings when Elementor is active. Connects only to the PubExa Ad server.
- * Version:           1.6.1
+ * Version:           1.6.2
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            PubExa LLC
@@ -12,7 +12,7 @@
  * Text Domain:       pubexa
  */
 if(!defined('ABSPATH')){exit;}
-define('PUBEXA_VERSION','1.6.1');
+define('PUBEXA_VERSION','1.6.2');
 define('PUBEXA_FILE',__FILE__);
 define('PUBEXA_DIR',plugin_dir_path(__FILE__));
 define('PUBEXA_SLUG','pubexa');
@@ -20,6 +20,7 @@ define('PUBEXA_SLUG','pubexa');
 // and is not editable from the dashboard.
 if(!defined('PUBEXA_SERVER_URL')){define('PUBEXA_SERVER_URL','https://pub.pubexa.com/api/plugin/serve');}
 require_once PUBEXA_DIR.'pubexa-local-ads.php';
+require_once PUBEXA_DIR.'pubexa-transfer.php';
 
 // Elementor integration — loads only when Elementor (>=3.5) is active.
 // On any WP install without Elementor, nothing below is parsed or executed.
@@ -503,6 +504,7 @@ function pubexa_admin_topbar($active){
         'pubexa-postrow'   =>__('Post row','pubexa'),
         'pubexa-cards'     =>__('Cards','pubexa'),
         'pubexa-analytics' =>__('Analytics','pubexa'),
+        'pubexa-transfer'  =>__('Transfer','pubexa'),
     ];
     ?>
     <div class="ff-admin-wrap">
