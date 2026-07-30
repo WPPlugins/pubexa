@@ -4,7 +4,7 @@ Tags: ads, advertising, contextual, monetization, mobile
 Requires at least: 6.2
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.6.2
+Stable tag: 1.6.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -92,6 +92,10 @@ See the "External services" section above for the full list. In short: page cont
 Publisher Terms: https://info.pubexa.com/publisher-terms-of-service/ — Privacy Policy: https://info.pubexa.com/privacy-policy/
 
 == Changelog ==
+
+= 1.6.3 =
+* Housekeeping: removed an unused internal setting that was never read by anything. Desktop ads have always been switched on and off by the placement choice under Desktop ads — that has not changed and needs no action from you.
+* Fixed a code comment that described the wrong setting as the desktop master switch.
 
 = 1.6.2 =
 * New Transfer page. Export a site's PubExa settings and Local Ads to a single file, then import that file on another site to reproduce the same setup — useful if you run more than one site and don't want to configure each one from scratch.

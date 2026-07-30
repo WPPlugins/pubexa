@@ -3,7 +3,7 @@
  * Plugin Name:       PubExa
  * Plugin URI:        https://info.pubexa.com/
  * Description:       Mobile-first contextual ad tabs on scroll, plus a separate desktop ad unit via the [pubexa_ad] shortcode, automatic insertion, or an Elementor widget. Page-level opt-outs via Elementor Page Settings when Elementor is active. Connects only to the PubExa Ad server.
- * Version:           1.6.2
+ * Version:           1.6.3
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            PubExa LLC
@@ -12,7 +12,7 @@
  * Text Domain:       pubexa
  */
 if(!defined('ABSPATH')){exit;}
-define('PUBEXA_VERSION','1.6.2');
+define('PUBEXA_VERSION','1.6.3');
 define('PUBEXA_FILE',__FILE__);
 define('PUBEXA_DIR',plugin_dir_path(__FILE__));
 define('PUBEXA_SLUG','pubexa');
@@ -128,9 +128,8 @@ function pubexa_register_settings(){
         'pubexa_colors'            =>['string', 'pubexa_sanitize_colors',      ''],
     ] as $k=>$c)
         register_setting('pubexa_display',$k,['type'=>$c[0],'sanitize_callback'=>$c[1],'default'=>$c[2],'show_in_rest'=>false]);
-    // Desktop — master toggle + placement + auto-insertion + exclusions
+    // Desktop — placement + auto-insertion + exclusions
     foreach([
-        'pubexa_desktop_enabled'                  =>['integer','absint',                                 0],
         'pubexa_desktop_placement'                =>['string', 'pubexa_sanitize_desktop_placement',  'auto_only'],
         'pubexa_desktop_auto_pos_before_content'  =>['integer','absint',                                 0],
         'pubexa_desktop_auto_pos_after_paragraph_2'=>['integer','absint',                                 1],
@@ -1467,7 +1466,7 @@ function pubexa_inject(){
 // ── DESKTOP SHORTCODE [pubexa_ad] ───────────────────────────────────────────
 // Policy enforced here:
 //   * Desktop ads show only on desktop screens. Never on mobile screens.
-//   * Master on/off = pubexa_desktop_enabled.
+//   * Master on/off = pubexa_desktop_placement ('off' disables desktop ads).
 //   * Only fires when Ad Source = Remote or Hybrid, and Server URL + Site ID are set.
 //   * If those conditions fail or the page has no shortcode, nothing is rendered
 //     and no request is sent to the PubExa Ad server.
@@ -1839,7 +1838,6 @@ function pubexa_activate(){
     add_option('pubexa_site_id','');add_option('pubexa_scroll_gap',300);
     add_option('pubexa_tab_height',15);add_option('pubexa_animation','');add_option('pubexa_animation_bottom','none');add_option('pubexa_bg_opacity',88);
     add_option('pubexa_colors','');add_option('pubexa_settings_hash','');
-    add_option('pubexa_desktop_enabled',0);
     add_option('pubexa_desktop_placement','auto_only');
     // Remove the single-value predecessor that existed in a 4.13.0 dev build.
     delete_option('pubexa_desktop_auto_position');

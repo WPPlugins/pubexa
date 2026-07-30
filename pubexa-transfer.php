@@ -38,7 +38,6 @@ function pubexa_transfer_option_map() {
 		'pubexa_bg_opacity'                         => 'pubexa_sanitize_opacity',
 		'pubexa_colors'                             => 'pubexa_sanitize_colors',
 		// Desktop.
-		'pubexa_desktop_enabled'                    => 'absint',
 		'pubexa_desktop_placement'                  => 'pubexa_sanitize_desktop_placement',
 		'pubexa_desktop_auto_pos_before_content'    => 'absint',
 		'pubexa_desktop_auto_pos_after_paragraph_2' => 'absint',
