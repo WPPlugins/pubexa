@@ -1,10 +1,10 @@
-=== PubExa ===
+=== PubExa – Ad Manager, Ad Inserter & Website Monetization ===
 Contributors: progameinc
-Tags: ads, advertising, contextual, monetization, mobile
+Tags: adsense alternative, ad manager, ads, monetization, ad network
 Requires at least: 6.2
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.6.3
+Stable tag: 1.6.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -92,6 +92,9 @@ See the "External services" section above for the full list. In short: page cont
 Publisher Terms: https://info.pubexa.com/publisher-terms-of-service/ — Privacy Policy: https://info.pubexa.com/privacy-policy/
 
 == Changelog ==
+
+= 1.6.4 =
+* Listing only: the plugin's name in the WordPress.org directory now describes what it does, so people searching for an ad manager, an ad inserter or a way to monetize a site can actually find it. Nothing in the plugin changed — no settings, no behaviour, no action needed.
 
 = 1.6.3 =
 * Housekeeping: removed an unused internal setting that was never read by anything. Desktop ads have always been switched on and off by the placement choice under Desktop ads — that has not changed and needs no action from you.
