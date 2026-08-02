@@ -4,7 +4,7 @@ Tags: adsense alternative, ad manager, ads, monetization, ad network
 Requires at least: 6.2
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.6.5
+Stable tag: 1.6.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,11 +12,11 @@ Ad manager and ad inserter for WordPress, plus an ad network that pays you. Mone
 
 == Description ==
 
+https://youtu.be/5gO1Bc1Lmu8
+
 **PubExa is an ad manager and an ad network in one plugin.** Build and place your own ads with no account at all — or connect to the PubExa network and get paid for the space you already have. Most WordPress ad plugins only manage code you bring yourself. PubExa can also be the one paying you, which makes it a genuine AdSense alternative rather than another way to insert someone else's tags.
 
-[**Demo**](https://info.pubexa.com/) (open it on a phone to see the scroll-in ad tabs) · [Plugin home](https://pubexa.com/plugin.html) · [Support forum](https://wordpress.org/support/plugin/pubexa/)
-
-https://youtu.be/5gO1Bc1Lmu8
+[**Demo**](https://info.pubexa.com/) (open it on a phone to see the scroll-in ad tabs) · [Plugin home](https://pubexa.com/plugin.html) · [Support forum](https://wordpress.org/support/plugin/pubexa/) · [Watch the 16-second demo](https://youtu.be/5gO1Bc1Lmu8)
 
 = See it working in about a minute =
 
@@ -267,14 +267,15 @@ Three native widgets — Ad, Column and Leaderboard — appear in the Elementor 
 
 == Screenshots ==
 
-1. The card row before the footer on a live article — your own promo cards and network ads sharing one clean strip.
-2. Local Ads: create text ads, image banners and promo cards, reorder them by dragging, and see impressions and clicks per ad.
-3. Ad source: use only your own ads, only network ads, both, demo ads for testing, or none at all.
-4. Mobile: how far the tab sits from the top, how much scrolling separates one ad from the next, opacity, and the pastel colours that cycle through your text ads.
-5. Nine animation styles for how the tab enters the screen.
-6. Desktop: place ads with a shortcode, insert them automatically before the content or after the second paragraph, or both.
-7. Analytics: impressions, clicks, CTR and dismisses for every one of your own ads, month by month.
-8. Transfer: export your settings and local ads to one file and import them on another site.
+1. Animated: the ad tab sliding in beside the article as the reader scrolls, then sliding away again.
+2. The card row before the footer on a live article — your own promo cards and network ads sharing one clean strip.
+3. Local Ads: create text ads, image banners and promo cards, reorder them by dragging, and see impressions and clicks per ad.
+4. Ad source: use only your own ads, only network ads, both, demo ads for testing, or none at all.
+5. Mobile: how far the tab sits from the top, how much scrolling separates one ad from the next, opacity, and the pastel colours that cycle through your text ads.
+6. Nine animation styles for how the tab enters the screen.
+7. Desktop: place ads with a shortcode, insert them automatically before the content or after the second paragraph, or both.
+8. Analytics: impressions, clicks, CTR and dismisses for every one of your own ads, month by month.
+9. Transfer: export your settings and local ads to one file and import them on another site.
 
 
 == External services ==
@@ -315,6 +316,10 @@ Publisher Terms: https://info.pubexa.com/publisher-terms-of-service/ — Privacy
 
 
 == Changelog ==
+
+= 1.6.6 =
+* Listing only — nothing in the plugin changed, and there is nothing for you to do.
+* Added an animated screenshot showing the ad tab sliding in as you scroll, and moved the demo video to the top of this page.
 
 = 1.6.5 =
 * Listing only — nothing in the plugin changed, and there is nothing for you to do.
