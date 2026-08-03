@@ -440,7 +440,7 @@ function pubexa_elementor_page_controls($document) {
     $document->add_control(
         'pubexa_hide_mobile_ads',
         [
-            'label'        => __('Hide PubExa mobile ads on this page', 'pubexa'),
+            'label'        => __('Hide the PubExa tabs on this page', 'pubexa'),
             'type'         => \Elementor\Controls_Manager::SWITCHER,
             'label_on'     => __('On', 'pubexa'),
             'label_off'    => __('Off', 'pubexa'),
@@ -452,7 +452,7 @@ function pubexa_elementor_page_controls($document) {
     $document->add_control(
         'pubexa_hide_desktop_ads',
         [
-            'label'        => __('Hide PubExa desktop ads on this page', 'pubexa'),
+            'label'        => __('Hide the PubExa cards on this page', 'pubexa'),
             'type'         => \Elementor\Controls_Manager::SWITCHER,
             'label_on'     => __('On', 'pubexa'),
             'label_off'    => __('Off', 'pubexa'),
@@ -476,8 +476,8 @@ function pubexa_elementor_page_controls($document) {
 
 /* ----------------------------------------------------------------------------
  * Mirror Page Settings to named post_meta keys on save.
- *   _pubexa_hide_mobile_ads   1 = hide, 0 = do not hide
- *   _pubexa_hide_desktop_ads  1 = hide, 0 = do not hide
+ *   _pubexa_hide_tabs   1 = hide, 0 = do not hide
+ *   _pubexa_hide_cards  1 = hide, 0 = do not hide
  * Runtime reads those keys directly.
  * -------------------------------------------------------------------------- */
 add_action('elementor/document/save', 'pubexa_elementor_mirror_settings', 10, 2);
@@ -494,6 +494,6 @@ function pubexa_elementor_mirror_settings($document, $data = null) {
     $hm = (!empty($settings['pubexa_hide_mobile_ads'])  && $settings['pubexa_hide_mobile_ads']  !== 'no') ? 1 : 0;
     $hd = (!empty($settings['pubexa_hide_desktop_ads']) && $settings['pubexa_hide_desktop_ads'] !== 'no') ? 1 : 0;
 
-    update_post_meta($post_id, '_pubexa_hide_mobile_ads',  $hm);
-    update_post_meta($post_id, '_pubexa_hide_desktop_ads', $hd);
+    update_post_meta($post_id, '_pubexa_hide_tabs',  $hm);
+    update_post_meta($post_id, '_pubexa_hide_cards', $hd);
 }

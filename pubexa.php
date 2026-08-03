@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       PubExa
  * Plugin URI:        https://info.pubexa.com/
- * Description:       Mobile-first contextual ad tabs on scroll, plus a separate desktop ad unit via the [pubexa_ad] shortcode, automatic insertion, or an Elementor widget. Page-level opt-outs via Elementor Page Settings when Elementor is active. Connects only to the PubExa Ad server.
- * Version:           1.6.6
+ * Description:       Mobile-first contextual ad tabs on scroll, plus card units placed automatically or by shortcode. Per-page opt-outs from the editor sidebar. Connects only to the PubExa Ad server.
+ * Version:           1.7.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            PubExa LLC
@@ -12,7 +12,7 @@
  * Text Domain:       pubexa
  */
 if(!defined('ABSPATH')){exit;}
-define('PUBEXA_VERSION','1.6.6');
+define('PUBEXA_VERSION','1.7.0');
 define('PUBEXA_FILE',__FILE__);
 define('PUBEXA_DIR',plugin_dir_path(__FILE__));
 define('PUBEXA_SLUG','pubexa');
@@ -21,6 +21,7 @@ define('PUBEXA_SLUG','pubexa');
 if(!defined('PUBEXA_SERVER_URL')){define('PUBEXA_SERVER_URL','https://pub.pubexa.com/api/plugin/serve');}
 require_once PUBEXA_DIR.'pubexa-local-ads.php';
 require_once PUBEXA_DIR.'pubexa-transfer.php';
+require_once PUBEXA_DIR.'pubexa-migrate.php';
 
 // Elementor integration — loads only when Elementor (>=3.5) is active.
 // On any WP install without Elementor, nothing below is parsed or executed.
@@ -50,7 +51,6 @@ function pubexa_default_colors(){return['#fde8e8','#e8f4fd','#e8fde8','#fdf5e8',
 function pubexa_sanitize_source($v){return in_array($v,['remote','local','hybrid','preview','nohome','off'],true)?$v:'preview';}
 function pubexa_sanitize_cookie_mode($v){return in_array($v,['off','on','have_own'],true)?$v:'off';}
 function pubexa_sanitize_scroll_gap($v){return max(100,min(2000,absint($v)));}
-function pubexa_sanitize_tab_height($v){return max(6,min(25,absint($v)));}
 function pubexa_sanitize_opacity($v){return max(20,min(100,absint($v)));}
 function pubexa_sanitize_anim_bottom($v){
     $ok=['none','slide_up','slide_left','slide_right','diagonal_left','diagonal_right','diagonal_up_left','diagonal_up_right'];
@@ -103,57 +103,36 @@ function pubexa_shortcode_width_att($v){
 }
 function pubexa_sanitize_cardrow_shadow($v){$v=strtolower(trim((string)$v));return in_array($v,array('none','soft','medium','strong'),true)?$v:'none';}
 function pubexa_sanitize_cardrow_maxwidth($v){$v=absint($v);if($v===0)return 0;if($v<200)$v=200;if($v>3000)$v=3000;return $v;}
-function pubexa_sanitize_cardrow_placement($v){return in_array($v,array('shortcode_only','auto_before_footer'),true)?$v:'shortcode_only';}
+function pubexa_sanitize_cards_mode($v){$v=strtolower(trim((string)$v));return in_array($v,array('external','internal','hybrid','off'),true)?$v:'hybrid';}
+function pubexa_sanitize_exclude_urls($v){
+    $out=array();
+    foreach(preg_split('/[\r\n]+/',(string)$v) as $line){
+        $line=trim(sanitize_text_field($line));
+        if($line!=='' && !in_array($line,$out,true)) $out[]=$line;
+    }
+    return implode("\n",$out);
+}
+
+/**
+ * The one list every consumer reads. See pubexa-settings-map.php.
+ */
+function pubexa_settings_map(){
+    static $map=null;
+    if($map===null) $map=require __DIR__.'/pubexa-settings-map.php';
+    return $map;
+}
+
 add_action('admin_init','pubexa_register_settings');
 function pubexa_register_settings(){
-    // General — connection + attribution only
-    foreach([
-        'pubexa_site_id'         =>['string', 'sanitize_text_field', ''],
-        'pubexa_cookie_mode'     =>['string', 'pubexa_sanitize_cookie_mode', 'off'],
-        'pubexa_cookie_text'     =>['string', 'sanitize_text_field', 'This site uses cookies for advertising and measurement.'],
-        'pubexa_privacy_url'     =>['string', 'esc_url_raw', 'https://info.pubexa.com/privacy-policy/'],
-        'pubexa_cookie_url'      =>['string', 'esc_url_raw', 'https://info.pubexa.com/cookie-notice/'],
-    ] as $k=>$c)
-        register_setting('pubexa_general',$k,['type'=>$c[0],'sanitize_callback'=>$c[1],'default'=>$c[2],'show_in_rest'=>false]);
-    // Mobile (group name kept as pubexa_display for backward compat) — ad source + visuals
-    foreach([
-        'pubexa_ad_source'         =>['string', 'pubexa_sanitize_source',      'preview'],
-        'pubexa_hide_on_home'      =>['integer','absint',                      0],
-        'pubexa_header_offset'     =>['integer','absint',                          0],
-        'pubexa_scroll_gap'        =>['integer','pubexa_sanitize_scroll_gap',  300],
-        'pubexa_tab_height'        =>['integer','pubexa_sanitize_tab_height',   15],
-        'pubexa_animation'         =>['string', 'pubexa_sanitize_animation',   ''],
-        'pubexa_animation_bottom'  =>['string', 'pubexa_sanitize_anim_bottom', 'none'],
-        'pubexa_bg_opacity'        =>['integer','pubexa_sanitize_opacity',      88],
-        'pubexa_colors'            =>['string', 'pubexa_sanitize_colors',      ''],
-    ] as $k=>$c)
-        register_setting('pubexa_display',$k,['type'=>$c[0],'sanitize_callback'=>$c[1],'default'=>$c[2],'show_in_rest'=>false]);
-    // Desktop — placement + auto-insertion + exclusions
-    foreach([
-        'pubexa_desktop_placement'                =>['string', 'pubexa_sanitize_desktop_placement',  'auto_only'],
-        'pubexa_desktop_auto_pos_before_content'  =>['integer','absint',                                 0],
-        'pubexa_desktop_auto_pos_after_paragraph_2'=>['integer','absint',                                 1],
-        'pubexa_desktop_auto_pos_after_content'   =>['integer','absint',                                 0],
-        'pubexa_desktop_pos_before_count' =>['integer','pubexa_sanitize_cardrow_count', 1],
-        'pubexa_desktop_pos_para2_count'  =>['integer','pubexa_sanitize_cardrow_count', 1],
-        'pubexa_desktop_pos_after_count'  =>['integer','pubexa_sanitize_cardrow_count', 1],
-        'pubexa_desktop_skip_home'       =>['integer','absint',                                 0],
-        'pubexa_desktop_skip_posts'      =>['integer','absint',                                 0],
-        'pubexa_desktop_skip_pages'      =>['integer','absint',                                 0],
-        'pubexa_desktop_skip_archives'   =>['integer','absint',                                 0],
-        'pubexa_desktop_prefer_shortcode'=>['integer','absint',                                 1],
-        'pubexa_desktop_exclude_urls'    =>['string', 'pubexa_sanitize_desktop_exclude_urls',''],
-    ] as $k=>$c)
-        register_setting('pubexa_desktop',$k,['type'=>$c[0],'sanitize_callback'=>$c[1],'default'=>$c[2],'show_in_rest'=>false]);
-    // Post row — native card row (own page)
-    foreach([
-        'pubexa_cardrow_enabled'   =>['integer','absint',                                 0],
-        'pubexa_cardrow_count'     =>['integer','pubexa_sanitize_cardrow_count',          3],
-        'pubexa_cardrow_maxwidth'  =>['integer','pubexa_sanitize_cardrow_maxwidth',         0],
-        'pubexa_cardrow_shadow'    =>['string', 'pubexa_sanitize_cardrow_shadow',      'none'],
-        'pubexa_cardrow_placement' =>['string', 'pubexa_sanitize_cardrow_placement','shortcode_only'],
-    ] as $k=>$c)
-        register_setting('pubexa_postrow',$k,['type'=>$c[0],'sanitize_callback'=>$c[1],'default'=>$c[2],'show_in_rest'=>false]);
+    $map=pubexa_settings_map();
+    foreach($map['settings'] as $key=>$def){
+        register_setting('pubexa_'.$def['group'],$key,[
+            'type'              => $def['type'],
+            'sanitize_callback' => $def['sanitize'],
+            'default'           => $def['default'],
+            'show_in_rest'      => false,
+        ]);
+    }
 }
 
 // ── ASSETS ────────────────────────────────────────────────────────────────────
@@ -201,11 +180,11 @@ function pubexa_admin_enqueue($hook){
     wp_enqueue_script('pubexa-admin-common', pubexa_asset('js/admin/pubexa-admin-common.js'), [], PUBEXA_VERSION, true);
 
     // Page-specific admin scripts.
-    if(strpos($hook,'pubexa-display')!==false){                       // Mobile page
+    if(strpos($hook,'pubexa-tabs')!==false){                       // Tabs page
         wp_enqueue_script('pubexa-admin-mobile', pubexa_asset('js/admin/pubexa-admin-mobile.js'), [], PUBEXA_VERSION, true);
         wp_enqueue_script('pubexa-admin-colors', pubexa_asset('js/admin/pubexa-admin-colors.js'), [], PUBEXA_VERSION, true);
     }
-    if(strpos($hook,'pubexa-desktop')!==false){                       // Desktop page
+    if(strpos($hook,'pubexa-cards')!==false){                         // Cards page
         wp_enqueue_script('pubexa-admin-desktop', pubexa_asset('js/admin/pubexa-admin-desktop.js'), [], PUBEXA_VERSION, true);
     }
 }
@@ -477,13 +456,11 @@ function pubexa_deact_notice(){
 add_action('admin_menu','pubexa_admin_menu');
 function pubexa_admin_menu(){
     add_menu_page('PubExa','<span style="color:#fff">Pub</span><span style="color:#2563EB">E</span><span style="color:#16A34A">x</span><span style="color:#F97316">a</span>','manage_options',PUBEXA_SLUG,'pubexa_page_general','dashicons-megaphone',58);
-    add_submenu_page(PUBEXA_SLUG,__('General','pubexa'),   __('General','pubexa'),   'manage_options',PUBEXA_SLUG,           'pubexa_page_general');
-    add_submenu_page(PUBEXA_SLUG,__('Mobile','pubexa'),    __('Mobile','pubexa'),    'manage_options','pubexa-display',      'pubexa_page_mobile');
-    add_submenu_page(PUBEXA_SLUG,__('Local Ads','pubexa'), __('Local Ads','pubexa'), 'manage_options','pubexa-local-ads',    'pubexa_page_local_ads');
-    add_submenu_page(PUBEXA_SLUG,__('Desktop','pubexa'),   __('Desktop','pubexa'),   'manage_options','pubexa-desktop',      'pubexa_page_desktop');
-    add_submenu_page(PUBEXA_SLUG,__('Post row','pubexa'),  __('Post row','pubexa'),  'manage_options','pubexa-postrow',      'pubexa_page_postrow');
-    add_submenu_page(PUBEXA_SLUG,__('Cards','pubexa'),     __('Cards','pubexa'),     'manage_options','pubexa-cards',        'pubexa_page_cards');
-    add_submenu_page(PUBEXA_SLUG,__('Analytics','pubexa'), __('Analytics','pubexa'), 'manage_options','pubexa-analytics',    'pubexa_page_analytics');
+    add_submenu_page(PUBEXA_SLUG,__('General','pubexa'), __('General','pubexa'), 'manage_options',PUBEXA_SLUG,      'pubexa_page_general');
+    add_submenu_page(PUBEXA_SLUG,__('Tabs','pubexa'),    __('Tabs','pubexa'),    'manage_options','pubexa-tabs',    'pubexa_page_tabs');
+    add_submenu_page(PUBEXA_SLUG,__('Cards','pubexa'),   __('Cards','pubexa'),   'manage_options','pubexa-cards',   'pubexa_page_cards');
+    add_submenu_page(PUBEXA_SLUG,__('My Ads','pubexa'),  __('My Ads','pubexa'),  'manage_options','pubexa-my-ads',  'pubexa_page_my_ads');
+    add_submenu_page(PUBEXA_SLUG,__('Reports','pubexa'), __('Reports','pubexa'), 'manage_options','pubexa-reports', 'pubexa_page_analytics');
 }
 add_action('plugin_action_links','pubexa_action_links',10,2);
 function pubexa_action_links($links,$file){
@@ -496,14 +473,12 @@ function pubexa_action_links($links,$file){
 
 function pubexa_admin_topbar($active){
     $tabs=[
-        PUBEXA_SLUG        =>__('General','pubexa'),
-        'pubexa-display'   =>__('Mobile','pubexa'),
-        'pubexa-local-ads' =>__('Local Ads','pubexa'),
-        'pubexa-desktop'   =>__('Desktop','pubexa'),
-        'pubexa-postrow'   =>__('Post row','pubexa'),
-        'pubexa-cards'     =>__('Cards','pubexa'),
-        'pubexa-analytics' =>__('Analytics','pubexa'),
-        'pubexa-transfer'  =>__('Transfer','pubexa'),
+        PUBEXA_SLUG       =>__('General','pubexa'),
+        'pubexa-tabs'     =>__('Tabs','pubexa'),
+        'pubexa-cards'    =>__('Cards','pubexa'),
+        'pubexa-my-ads'   =>__('My Ads','pubexa'),
+        'pubexa-reports'  =>__('Reports','pubexa'),
+        'pubexa-transfer' =>__('Transfer','pubexa'),
     ];
     ?>
     <div class="ff-admin-wrap">
@@ -527,7 +502,7 @@ function pubexa_admin_topbar($active){
             <button type="submit" form="ff-form" class="ff-btn-save"><?php esc_html_e('Save Settings','pubexa');?></button>
         </div>
     </div>
-    <div class="ff-body">
+    <div class="ff-body<?php echo ($active === 'pubexa-my-ads') ? ' ff-body-wide' : '';?>">
     <?php
 }
 
@@ -563,110 +538,6 @@ function pubexa_tip($text, $cls=''){
          . '<span class="ff-tip-pop">'.$html.'</span></span>';
 }
 
-function pubexa_page_postrow(){
-    if(!current_user_can('manage_options'))wp_die();
-    pubexa_admin_topbar('pubexa-postrow');
-    pubexa_notice();
-    $cr_count = (int) get_option('pubexa_cardrow_count', 3);
-    $cr_maxw  = (int) get_option('pubexa_cardrow_maxwidth', 0);
-    $cr_shadow = pubexa_sanitize_cardrow_shadow(get_option('pubexa_cardrow_shadow','none'));
-    $cr_shadows = array(
-        'none'   => __('None','pubexa'),
-        'soft'   => __('Soft','pubexa'),
-        'medium' => __('Medium','pubexa'),
-        'strong' => __('Strong','pubexa'),
-    );
-    $cr_place = get_option('pubexa_cardrow_placement','shortcode_only');
-    $cr_places = array(
-        'shortcode_only'     => array(__('Manual (shortcode)','pubexa'),           __('The row appears only where you place [pubexa_row].','pubexa')),
-        'auto_before_footer' => array(__('Automatic (before the footer)','pubexa'), __('The row is inserted near the bottom of every page, before the footer.','pubexa')),
-    );
-    ?>
-    <form method="post" action="options.php" id="ff-form"><?php settings_fields('pubexa_postrow');?>
-
-    <!-- POST ROW -->
-    <div class="ff-section">
-        <div class="ff-section-label"><span><?php esc_html_e('Post row','pubexa');?></span></div>
-        <div class="ff-section-content">
-            <div class="ff-field" style="padding-top:16px;padding-bottom:4px;">
-                <div class="ff-field-hint"><?php esc_html_e('A row of post-style ad cards (image + caption) that blends into your content like extra posts. It appears at the bottom of the page before the footer, or wherever you place the shortcode, on both desktop and mobile. This is separate from the single Desktop ad.','pubexa');?></div>
-            </div>
-            <div class="ff-checkbox-row">
-                <input type="checkbox" id="ff_cardrow" name="pubexa_cardrow_enabled" value="1" <?php checked(1, get_option('pubexa_cardrow_enabled', 0));?>>
-                <div>
-                    <div class="ff-checkbox-label"><?php esc_html_e('Enable the post row','pubexa');?></div>
-                    <div class="ff-checkbox-desc"><?php esc_html_e('Turn the post-style card row on or off for your site.','pubexa');?></div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- NUMBER OF CARDS -->
-    <div class="ff-section">
-        <div class="ff-section-label"><span><?php esc_html_e('Number of cards','pubexa');?></span></div>
-        <div class="ff-section-content">
-            <div class="ff-field" style="padding-top:16px;padding-bottom:16px;">
-                <input type="number" name="pubexa_cardrow_count" class="ff-input" style="max-width:140px;" min="1" max="12" value="<?php echo esc_attr($cr_count);?>">
-                <div class="ff-field-hint" style="margin-top:8px;"><?php esc_html_e('How many cards in total. They lay out in even rows that fit the width (e.g. 6 becomes 2 rows of 3). Only complete rows are shown — if there are not yet enough ads to fill the last row, it is hidden until there are.','pubexa');?></div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ROW WIDTH -->
-    <div class="ff-section">
-        <div class="ff-section-label"><span><?php esc_html_e('Row width','pubexa');?></span></div>
-        <div class="ff-section-content">
-            <div class="ff-field" style="padding-top:16px;padding-bottom:16px;">
-                <input type="number" name="pubexa_cardrow_maxwidth" class="ff-input" style="max-width:140px;" min="0" max="3000" step="10" value="<?php echo esc_attr($cr_maxw);?>" placeholder="0">
-                <div class="ff-field-hint" style="margin-top:8px;"><?php esc_html_e('Maximum width of the card row, in pixels. Leave 0 (the default) and the row simply fills whatever container you place it in — the usual choice with a page builder. Set a number to cap it, which is useful on themes where the content area has no width limit of its own.','pubexa');?></div>
-            </div>
-        </div>
-    </div>
-
-    <!-- CARD SHADOW -->
-    <div class="ff-section">
-        <div class="ff-section-label"><span><?php esc_html_e('Card shadow','pubexa');?></span></div>
-        <div class="ff-section-content">
-            <div class="ff-field" style="padding-top:16px;padding-bottom:16px;">
-                <select name="pubexa_cardrow_shadow" class="ff-input" style="max-width:200px;">
-                    <?php foreach($cr_shadows as $val=>$lab): ?>
-                    <option value="<?php echo esc_attr($val);?>" <?php selected($cr_shadow,$val);?>><?php echo esc_html($lab);?></option>
-                    <?php endforeach; ?>
-                </select>
-                <div class="ff-field-hint" style="margin-top:8px;"><?php esc_html_e('Adds a drop shadow behind each individual card, so the cards lift off the page. In Elementor you can instead use the widget\'s own Cards shadow control, which gives you full colour and blur settings.','pubexa');?></div>
-            </div>
-        </div>
-    </div>
-
-    <!-- PLACEMENT -->
-    <div class="ff-section">
-        <div class="ff-section-label"><span><?php esc_html_e('Placement','pubexa');?></span></div>
-        <div class="ff-section-content">
-            <div class="ff-radio-grid" style="padding-top:8px;">
-                <?php foreach($cr_places as $val=>$pair):
-                    $sel=($cr_place===$val)?'ff-selected':''; ?>
-                <label class="ff-radio-card <?php echo esc_attr($sel);?>">
-                    <input type="radio" name="pubexa_cardrow_placement" value="<?php echo esc_attr($val);?>" <?php checked($cr_place,$val);?>>
-                    <div>
-                        <div class="ff-card-title"><?php echo esc_html($pair[0]);?></div>
-                        <div class="ff-card-desc"><?php echo esc_html($pair[1]);?></div>
-                    </div>
-                </label>
-                <?php endforeach;?>
-            </div>
-            <div class="ff-field" style="padding:14px 0 16px;">
-                <div class="ff-field-hint" style="margin-bottom:8px;"><?php esc_html_e('Shortcode for manual placement:','pubexa');?></div>
-                <code style="display:inline-block;padding:6px 10px;background:#f6f7f7;border:1px solid #e5e5e5;border-radius:6px;font-size:13px;direction:ltr;">[pubexa_row]</code>
-                <div class="ff-field-hint" style="margin-top:8px;"><?php esc_html_e('You can override the settings for a single placement, for example [pubexa_row count="4" width="900"], or width="full" to fill the container.','pubexa');?></div>
-            </div>
-        </div>
-    </div>
-
-    </form>
-    <?php
-    pubexa_shortcode_reference(array('row','column'), __('Shortcodes for this unit','pubexa'));
-    pubexa_admin_close();
-}
 
 /**
  * Reference block listing the shortcodes a publisher can paste into a page.
@@ -682,7 +553,7 @@ function pubexa_shortcode_reference($keys, $heading = '') {
         ),
         'ad' => array(
             'code' => '[pubexa_ad]',
-            'desc' => __('A standalone card unit you can place anywhere. It ignores the Post row settings, so it always shows where you put it.', 'pubexa'),
+            'desc' => __('A single card you can place anywhere. Pasting it is the decision — no setting overrides it.', 'pubexa'),
             'opts' => '[pubexa_ad count="3" width="full"]',
         ),
         'leader' => array(
@@ -838,25 +709,24 @@ function pubexa_page_general(){
 }
 
 // ── PAGE 2 — MOBILE (Ad Source + Display & Animation) ────────────────────────
-function pubexa_page_mobile(){
+function pubexa_page_tabs(){
     if(!current_user_can('manage_options'))wp_die();
     if(isset($_GET['settings-updated'])){pubexa_update_settings_hash();} // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only check of WordPress core settings-updated redirect flag
-    pubexa_admin_topbar('pubexa-display');
+    pubexa_admin_topbar('pubexa-tabs');
     pubexa_notice();
     $src    = get_option('pubexa_ad_source','preview');
     $gap    = get_option('pubexa_scroll_gap',300);
-    $vh     = get_option('pubexa_tab_height',12);
     $op     = get_option('pubexa_bg_opacity',88);
     $anim   = get_option('pubexa_animation','')?:pubexa_default_animation();
     $banim  = get_option('pubexa_animation_bottom','none');
     $def    = pubexa_default_animation();
     $colors = json_decode(get_option('pubexa_colors',''),true)?:pubexa_default_colors();
     $sources = [
-        'remote' =>[__('Remote only','pubexa'),  __('Fetch ads exclusively from your remote ad server API.','pubexa')],
-        'hybrid' =>[__('Hybrid','pubexa'),        __('Local ads first, then fill from the remote server.','pubexa')],
-        'local'  =>[__('Local only','pubexa'),    __('Use only the ads you create in the Local Ads tab.','pubexa')],
-        'preview'=>[__('Preview Mode','pubexa'),  __('Show demo ads when no real ads are available. Good for testing animation and colors.','pubexa')],
-        'off'    =>[__('Off','pubexa'),           __('Disable all mobile ad delivery completely.','pubexa')],
+        'remote' =>[__('Remote only','pubexa'),  __('Every banner comes from the PubExa network.','pubexa')],
+        'hybrid' =>[__('Mixed','pubexa'),         __('Alternating: one of your own banners, then one from the network, then yours again, and so on.','pubexa')],
+        'local'  =>[__('Local only','pubexa'),    __('Only the banners you created under My Ads. No connection needed.','pubexa')],
+        'preview'=>[__('Preview Mode','pubexa'),  __('Demo banners, so you can try the format before anything real runs.','pubexa')],
+        'off'    =>[__('Off','pubexa'),           __('No tabs anywhere on the site.','pubexa')],
     ];
     $anim_opts=[
         'none'             =>__('None (disabled)','pubexa'),
@@ -879,7 +749,7 @@ function pubexa_page_mobile(){
         'diagonal_up_right'=>__('Stack down from right (&#8600;)','pubexa'),
     ];
     ?>
-    <form method="post" action="options.php" id="ff-form"><?php settings_fields('pubexa_display');?>
+    <form method="post" action="options.php" id="ff-form"><?php settings_fields('pubexa_tabs');?>
 
     <!-- AD SOURCE -->
     <div class="ff-section">
@@ -901,17 +771,19 @@ function pubexa_page_mobile(){
         </div>
     </div>
 
-    <!-- HOMEPAGE -->
+    <!-- WHERE TO SHOW -->
     <div class="ff-section">
-        <div class="ff-section-label"><span><?php esc_html_e('Homepage','pubexa');?></span></div>
+        <div class="ff-section-label"><span><?php esc_html_e('Where to show','pubexa');?></span></div>
         <div class="ff-section-content">
-            <div class="ff-checkbox-row">
-                <input type="hidden" name="pubexa_hide_on_home" value="0">
-                <input type="checkbox" id="ff_nohome" name="pubexa_hide_on_home" value="1" <?php checked(1, (int)get_option('pubexa_hide_on_home',0)); ?>>
-                <div>
-                    <div class="ff-checkbox-label"><?php esc_html_e('Do not display on the homepage','pubexa');?></div>
-                    <div class="ff-checkbox-desc"><?php esc_html_e('When on, mobile tabs are hidden on the front page and the blog home, regardless of the ad source above.','pubexa');?></div>
-                </div>
+            <div class="ff-field" style="padding-top:16px;padding-bottom:16px;">
+                <div class="ff-field-hint" style="margin-bottom:12px;"><?php esc_html_e('These rules apply to the tabs only. The cards have their own list on the Cards screen.','pubexa');?></div>
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0;"><input type="hidden" name="pubexa_tabs_hide_home" value="0"><input type="checkbox" name="pubexa_tabs_hide_home" value="1" <?php checked(1,(int)get_option('pubexa_tabs_hide_home',0));?>> <?php esc_html_e('Not on the home page','pubexa');?></label>
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0;"><input type="hidden" name="pubexa_tabs_skip_posts" value="0"><input type="checkbox" name="pubexa_tabs_skip_posts" value="1" <?php checked(1,(int)get_option('pubexa_tabs_skip_posts',0));?>> <?php esc_html_e('Not on posts','pubexa');?></label>
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0;"><input type="hidden" name="pubexa_tabs_skip_pages" value="0"><input type="checkbox" name="pubexa_tabs_skip_pages" value="1" <?php checked(1,(int)get_option('pubexa_tabs_skip_pages',0));?>> <?php esc_html_e('Not on pages','pubexa');?></label>
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0;"><input type="hidden" name="pubexa_tabs_skip_archives" value="0"><input type="checkbox" name="pubexa_tabs_skip_archives" value="1" <?php checked(1,(int)get_option('pubexa_tabs_skip_archives',0));?>> <?php esc_html_e('Not on archives','pubexa');?></label>
+                <div class="ff-field-label" style="margin-top:16px;"><?php esc_html_e('Addresses to skip','pubexa');?></div>
+                <textarea name="pubexa_tabs_exclude_urls" class="ff-input" rows="4" style="max-width:520px;" dir="ltr" placeholder="/about/&#10;/contact/"><?php echo esc_textarea((string)get_option('pubexa_tabs_exclude_urls',''));?></textarea>
+                <div class="ff-field-hint" style="margin-top:8px;"><?php esc_html_e('One address per line. A page is skipped if its address contains any line above.','pubexa');?></div>
             </div>
         </div>
     </div>
@@ -927,7 +799,7 @@ function pubexa_page_mobile(){
                     <span class="ff-range-val" id="ff_ho_v"><?php echo esc_html(get_option('pubexa_header_offset',0));?></span>
                     <span style="font-size:12px;color:#aaa;">px</span>
                 </div>
-                <div class="ff-field-hint"><?php esc_html_e('Push tabs below your fixed header. Set to 0 if you have no fixed header. Default: 60px.','pubexa');?></div>
+                <div class="ff-field-hint"><?php esc_html_e('Push tabs below your fixed header. Leave at 0 if your theme has no fixed header.','pubexa');?></div>
             </div>
             <hr class="ff-divider">
             <div class="ff-field" style="padding-top:16px;">
@@ -1012,265 +884,153 @@ function pubexa_page_mobile(){
 }
 
 // ── PAGE 4/5 ──────────────────────────────────────────────────────────────────
-function pubexa_page_local_ads(){
+function pubexa_page_my_ads(){
     if(!current_user_can('manage_options'))wp_die();
-    pubexa_admin_topbar('pubexa-local-ads');
+    pubexa_admin_topbar('pubexa-my-ads');
     pubexa_notice();
+    // Both kinds of creative the publisher owns, on one screen: the tab banners
+    // (text baked into the image) and the cards (image plus title and text).
     pubexa_local_ads_page();
+    pubexa_cards_page();
     echo '</div></div>';
 }
 function pubexa_page_cards(){
     if(!current_user_can('manage_options'))wp_die();
     pubexa_admin_topbar('pubexa-cards');
     pubexa_notice();
-    pubexa_cards_page();
-    echo '</div></div>';
-}
-function pubexa_page_analytics(){
-    if(!current_user_can('manage_options'))wp_die();
-    pubexa_admin_topbar('pubexa-analytics');
-    pubexa_local_analytics_page();
-    echo '</div></div>';
-}
-
-// ── PAGE 6 — DESKTOP ──────────────────────────────────────────────────────────
-function pubexa_page_desktop(){
-    if(!current_user_can('manage_options'))wp_die();
-    pubexa_admin_topbar('pubexa-desktop');
-    pubexa_notice();
-    $connected      = pubexa_is_connected();
-    $sid_present    = $connected;
-    $placement      = get_option('pubexa_desktop_placement', 'auto_only');
-    $de_enabled     = ($placement !== 'off');
-    $pos_before     = (int) get_option('pubexa_desktop_auto_pos_before_content',    0);
-    $pos_para2      = (int) get_option('pubexa_desktop_auto_pos_after_paragraph_2', 1);
-    $pos_after      = (int) get_option('pubexa_desktop_auto_pos_after_content',     0);
-    $cnt_before     = max(1, min(12, (int) get_option('pubexa_desktop_pos_before_count', 1)));
-    $cnt_para2      = max(1, min(12, (int) get_option('pubexa_desktop_pos_para2_count',  1)));
-    $cnt_after      = max(1, min(12, (int) get_option('pubexa_desktop_pos_after_count',  1)));
-    $any_pos        = ($pos_before || $pos_para2 || $pos_after);
-    $skip_home      = (int) get_option('pubexa_desktop_skip_home', 0);
-    $skip_posts     = (int) get_option('pubexa_desktop_skip_posts', 0);
-    $skip_pages     = (int) get_option('pubexa_desktop_skip_pages', 0);
-    $skip_archives  = (int) get_option('pubexa_desktop_skip_archives', 0);
-    $prefer_sc      = (int) get_option('pubexa_desktop_prefer_shortcode', 1);
-    $exclude_urls   = (string) get_option('pubexa_desktop_exclude_urls', '');
-    $auto_active    = in_array($placement, ['auto_only','shortcode_and_auto'], true) && $any_pos;
-    $auto_disabled_attr = in_array($placement, ['shortcode_only','off'], true) ? 'disabled' : '';
-    $excl_lines = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $exclude_urls))));
-    $excl_count = count($excl_lines);
-    $skipped_types = [];
-    if ($skip_home)     $skipped_types[] = __('Homepage','pubexa');
-    if ($skip_posts)    $skipped_types[] = __('Posts','pubexa');
-    if ($skip_pages)    $skipped_types[] = __('Pages','pubexa');
-    if ($skip_archives) $skipped_types[] = __('Archives','pubexa');
-    $skipped_types_str = empty($skipped_types) ? __('None','pubexa') : implode(', ', $skipped_types);
-    $placements = [
-        'off'                => [ __('Off','pubexa'),                       __('Desktop ads are turned off on this site.','pubexa') ],
-        'shortcode_only'     => [ __('Shortcode only','pubexa'),            __('Desktop ads appear only where you place [pubexa_ad].','pubexa') ],
-        'auto_only'          => [ __('Automatic insertion','pubexa'),        __('Desktop ads are inserted automatically at the position below.','pubexa') ],
-        'shortcode_and_auto' => [ __('Shortcode + Automatic insertion','pubexa'), __('Both the shortcode and automatic insertion are active.','pubexa') ],
-    ];
+    $connected  = pubexa_is_connected();
+    $mode       = pubexa_cards_mode();
+    $auto_ins   = (int) get_option('pubexa_cards_auto_insert', 1);
+    $pos = array(
+        'before_content' => array((int)get_option('pubexa_cards_pos_before_content',0), (int)get_option('pubexa_cards_count_before_content',1), __('Before the article','pubexa')),
+        'after_para2'    => array((int)get_option('pubexa_cards_pos_after_para2',1),    (int)get_option('pubexa_cards_count_after_para2',1),    __('After the second paragraph','pubexa')),
+        'after_content'  => array((int)get_option('pubexa_cards_pos_after_content',0),  (int)get_option('pubexa_cards_count_after_content',1),  __('End of the article','pubexa')),
+        'before_footer'  => array((int)get_option('pubexa_cards_pos_before_footer',0),  (int)get_option('pubexa_cards_count_before_footer',3),  __('Before the footer','pubexa')),
+    );
+    $maxw       = (int) get_option('pubexa_cards_maxwidth',0);
+    $shadow     = pubexa_sanitize_cardrow_shadow(get_option('pubexa_cards_shadow','none'));
+    $shadows    = array('none'=>__('None','pubexa'),'soft'=>__('Soft','pubexa'),'medium'=>__('Medium','pubexa'),'strong'=>__('Strong','pubexa'));
+    $hide_home  = (int) get_option('pubexa_cards_hide_home',0);
+    $skip_posts = (int) get_option('pubexa_cards_skip_posts',0);
+    $skip_pages = (int) get_option('pubexa_cards_skip_pages',0);
+    $skip_arch  = (int) get_option('pubexa_cards_skip_archives',0);
+    $prefer_sc  = (int) get_option('pubexa_cards_prefer_shortcode',1);
+    $excl       = (string) get_option('pubexa_cards_exclude_urls','');
+    $auto_off   = ($mode==='off' || !$auto_ins) ? 'disabled' : '';
+    $modes = array(
+        'hybrid'   => array(__('Mixed (recommended)','pubexa'), __('Alternating: one of your own cards, then one from the network, then yours again, and so on.','pubexa')),
+        'external' => array(__('Network only','pubexa'),                   __('Cards come from the PubExa network.','pubexa')),
+        'internal' => array(__('My ads only','pubexa'),                    __('Only the cards you created under My Ads. No connection needed.','pubexa')),
+        'off'      => array(__('Off','pubexa'),                            __('No cards anywhere: not automatic, not by shortcode.','pubexa')),
+    );
     ?>
-    <form method="post" action="options.php" id="ff-form"><?php settings_fields('pubexa_desktop');?>
+    <form method="post" action="options.php" id="ff-form"><?php settings_fields('pubexa_cards');?>
 
-    <!-- DESKTOP PLACEMENT -->
     <div class="ff-section">
-        <div class="ff-section-label"><span><?php esc_html_e('Desktop ads','pubexa');?></span></div>
+        <div class="ff-section-label"><span><?php esc_html_e('Where the cards come from','pubexa');?></span></div>
         <div class="ff-section-content">
             <div class="ff-field" style="padding-top:16px;padding-bottom:4px;">
-                <div class="ff-field-hint"><?php esc_html_e('A single desktop ad unit (image or text) shown inside your content. Choose how it is placed — or turn it off. This is separate from the post card row.','pubexa');?></div>
+                <div class="ff-field-hint"><?php esc_html_e('This choice governs every card unit on the site — the automatic rows and every shortcode. It is also how you switch the cards off; there is no separate switch.','pubexa');?></div>
             </div>
-            <?php /* phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- pubexa_tip() returns markup built with esc_html()/esc_attr() */ echo pubexa_tip("**Off** — no desktop ad.\n**Shortcode only** — the ad shows only where you paste [pubexa_ad].\n**Automatic** — the plugin places it for you at the position below.\n**Both** — does both at once.", 'ff-tip-corner'); ?>
             <div class="ff-radio-grid">
-                <?php foreach($placements as $val=>[$title,$desc]):
-                    $sel = ($placement===$val)?'ff-selected':''; ?>
-                <label class="ff-radio-card <?php echo esc_attr($sel);?>">
-                    <input type="radio" name="pubexa_desktop_placement" value="<?php echo esc_attr($val);?>" <?php checked($placement,$val);?>>
+                <?php foreach($modes as $val=>$pair): ?>
+                <label class="ff-radio-card <?php echo esc_attr($mode===$val?'ff-selected':'');?>">
+                    <input type="radio" name="pubexa_cards_mode" value="<?php echo esc_attr($val);?>" <?php checked($mode,$val);?>>
                     <div>
-                        <div class="ff-card-title"><?php echo esc_html($title);?></div>
-                        <div class="ff-card-desc"><?php echo esc_html($desc);?></div>
+                        <div class="ff-card-title"><?php echo esc_html($pair[0]);?></div>
+                        <div class="ff-card-desc"><?php echo esc_html($pair[1]);?></div>
                     </div>
                 </label>
                 <?php endforeach;?>
             </div>
-        </div>
-    </div>
-
-
-    <!-- DESKTOP STATUS -->
-    <div class="ff-section">
-        <div class="ff-section-label"><span><?php esc_html_e('Desktop status','pubexa');?></span></div>
-        <div class="ff-section-content">
-            <div class="ff-field" style="padding-top:20px;padding-bottom:20px;">
-                <div class="ff-field-label"><?php esc_html_e('Connection status','pubexa');?></div>
-                <?php if ($connected) : ?>
-                    <div class="ff-field-hint" style="color:#0b8a0b;">&#10003; <?php esc_html_e('Connected','pubexa');?></div>
-                <?php else : ?>
-                    <div class="ff-field-hint"><?php esc_html_e('Not connected','pubexa');?></div>
-                <?php endif; ?>
-                <div class="ff-field-hint" style="margin-top:10px;"><?php esc_html_e('Desktop ads can appear only when your site is connected and the placement above is not Off.','pubexa');?></div>
+            <?php if(!$connected && $mode!=='internal' && $mode!=='off'): ?>
+            <div class="ff-field" style="padding:4px 0 16px;">
+                <div class="ff-field-hint" style="color:#b32d2e;"><?php esc_html_e('This site is not connected yet, so network cards cannot be fetched. Add your Site ID on the General screen.','pubexa');?></div>
             </div>
+            <?php endif; ?>
         </div>
     </div>
 
-    <!-- AUTOMATIC INSERTION POSITION -->
     <div class="ff-section">
-        <div class="ff-section-label"><span><?php esc_html_e('Automatic insertion position','pubexa');?></span></div>
+        <div class="ff-section-label"><span><?php esc_html_e('Automatic positions','pubexa');?></span></div>
         <div class="ff-section-content">
             <div class="ff-field" style="padding-top:16px;padding-bottom:16px;">
+                <label style="display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:12px;">
+                    <input type="hidden" name="pubexa_cards_auto_insert" value="0">
+                    <input type="checkbox" name="pubexa_cards_auto_insert" value="1" <?php checked(1,$auto_ins);?>>
+                    <?php esc_html_e('Place cards automatically','pubexa');?>
+                </label>
+                <div class="ff-field-hint" style="margin-bottom:12px;"><?php esc_html_e('This governs automatic placement only. Shortcodes and the Elementor widgets always work — pasting one is how you decide a unit belongs there. "End of the article" sits directly under your last paragraph, above the comments; "Before the footer" sits at the very bottom of the page, below everything.','pubexa');?></div>
                 <div style="display:flex;flex-direction:column;gap:10px;max-width:520px;">
+                    <?php foreach($pos as $key=>$p): ?>
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;">
                         <label style="display:flex;align-items:center;gap:8px;font-size:13px;">
-                            <input type="checkbox" name="pubexa_desktop_auto_pos_before_content" value="1" <?php checked(1, $pos_before);?> <?php echo esc_attr($auto_disabled_attr);?>>
-                            <?php esc_html_e('Before content','pubexa');?>
+                            <input type="checkbox" name="pubexa_cards_pos_<?php echo esc_attr($key);?>" value="1" <?php checked(1,$p[0]);?> <?php echo esc_attr($auto_off);?>>
+                            <?php echo esc_html($p[2]);?>
                         </label>
                         <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#555;">
                             <?php esc_html_e('Cards','pubexa');?>
-                            <input type="number" name="pubexa_desktop_pos_before_count" min="1" max="12" value="<?php echo esc_attr($cnt_before);?>" style="width:64px;" <?php echo esc_attr($auto_disabled_attr);?>>
+                            <input type="number" name="pubexa_cards_count_<?php echo esc_attr($key);?>" min="1" max="12" value="<?php echo esc_attr(max(1,min(12,$p[1])));?>" style="width:64px;" <?php echo esc_attr($auto_off);?>>
                         </label>
                     </div>
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;">
-                        <label style="display:flex;align-items:center;gap:8px;font-size:13px;">
-                            <input type="checkbox" name="pubexa_desktop_auto_pos_after_paragraph_2" value="1" <?php checked(1, $pos_para2);?> <?php echo esc_attr($auto_disabled_attr);?>>
-                            <?php esc_html_e('After paragraph 2','pubexa');?>
-                        </label>
-                        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#555;">
-                            <?php esc_html_e('Cards','pubexa');?>
-                            <input type="number" name="pubexa_desktop_pos_para2_count" min="1" max="12" value="<?php echo esc_attr($cnt_para2);?>" style="width:64px;" <?php echo esc_attr($auto_disabled_attr);?>>
-                        </label>
-                    </div>
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;">
-                        <label style="display:flex;align-items:center;gap:8px;font-size:13px;">
-                            <input type="checkbox" name="pubexa_desktop_auto_pos_after_content" value="1" <?php checked(1, $pos_after);?> <?php echo esc_attr($auto_disabled_attr);?>>
-                            <?php esc_html_e('After content','pubexa');?>
-                        </label>
-                        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#555;">
-                            <?php esc_html_e('Cards','pubexa');?>
-                            <input type="number" name="pubexa_desktop_pos_after_count" min="1" max="12" value="<?php echo esc_attr($cnt_after);?>" style="width:64px;" <?php echo esc_attr($auto_disabled_attr);?>>
-                        </label>
-                    </div>
+                    <?php endforeach;?>
                 </div>
-                <div class="ff-field-hint" style="margin-top:12px;"><?php esc_html_e('Choose where ads are inserted automatically, and how many cards appear at each position. Cards use the same layout as the post row.','pubexa');?></div>
-                <div id="ff-auto-pos-disabled-hint" class="ff-field-hint" style="margin-top:6px;<?php if ($placement !== 'shortcode_only') echo 'display:none;'; ?>"><?php esc_html_e('Available when placement is set to Automatic insertion or Shortcode + Automatic insertion.','pubexa');?></div>
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-top:16px;">
+                    <input type="checkbox" name="pubexa_cards_prefer_shortcode" value="1" <?php checked(1,$prefer_sc);?>>
+                    <?php esc_html_e('If the page already contains a card shortcode, skip the automatic ones','pubexa');?>
+                </label>
             </div>
         </div>
     </div>
 
-    <!-- DO NOT AUTO-INSERT ON -->
     <div class="ff-section">
-        <div class="ff-section-label"><span><?php esc_html_e('Do not auto-insert on','pubexa');?></span></div>
+        <div class="ff-section-label"><span><?php esc_html_e('Appearance','pubexa');?></span></div>
         <div class="ff-section-content">
             <div class="ff-field" style="padding-top:16px;padding-bottom:16px;">
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 24px;max-width:500px;">
-                    <label style="display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 0;">
-                        <input type="checkbox" name="pubexa_desktop_skip_home" value="1" <?php checked(1, $skip_home);?>>
-                        <?php esc_html_e('Homepage','pubexa');?>
-                    </label>
-                    <label style="display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 0;">
-                        <input type="checkbox" name="pubexa_desktop_skip_posts" value="1" <?php checked(1, $skip_posts);?>>
-                        <?php esc_html_e('Posts','pubexa');?>
-                    </label>
-                    <label style="display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 0;">
-                        <input type="checkbox" name="pubexa_desktop_skip_pages" value="1" <?php checked(1, $skip_pages);?>>
-                        <?php esc_html_e('Pages','pubexa');?>
-                    </label>
-                    <label style="display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 0;">
-                        <input type="checkbox" name="pubexa_desktop_skip_archives" value="1" <?php checked(1, $skip_archives);?>>
-                        <?php esc_html_e('Archives','pubexa');?>
-                    </label>
-                </div>
-                <div class="ff-field-hint" style="margin-top:10px;"><?php esc_html_e('Automatic insertion will be skipped on selected page types.','pubexa');?></div>
+                <div class="ff-field-label"><?php esc_html_e('Maximum width','pubexa');?></div>
+                <input type="number" name="pubexa_cards_maxwidth" class="ff-input" style="max-width:140px;" min="0" max="3000" step="10" value="<?php echo esc_attr($maxw);?>" placeholder="0">
+                <div class="ff-field-hint" style="margin-top:8px;"><?php esc_html_e('In pixels. Leave 0 and the row fills whatever container you place it in.','pubexa');?></div>
+                <div class="ff-field-label" style="margin-top:18px;"><?php esc_html_e('Card shadow','pubexa');?></div>
+                <select name="pubexa_cards_shadow" class="ff-input" style="max-width:200px;">
+                    <?php foreach($shadows as $val=>$lab): ?>
+                    <option value="<?php echo esc_attr($val);?>" <?php selected($shadow,$val);?>><?php echo esc_html($lab);?></option>
+                    <?php endforeach; ?>
+                </select>
             </div>
         </div>
     </div>
 
-    <!-- SHORTCODE PRIORITY -->
     <div class="ff-section">
-        <div class="ff-section-label"><span><?php esc_html_e('Shortcode priority','pubexa');?></span></div>
-        <div class="ff-section-content">
-            <div class="ff-checkbox-row">
-                <input type="checkbox" id="ff_prefer_sc" name="pubexa_desktop_prefer_shortcode" value="1" <?php checked(1, $prefer_sc);?>>
-                <div>
-                    <div class="ff-checkbox-label"><?php esc_html_e('Prefer shortcode over automatic insertion','pubexa');?></div>
-                    <div class="ff-checkbox-desc"><?php esc_html_e('If a page already contains the desktop shortcode, automatic insertion will not add another desktop ad.','pubexa');?></div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- URL EXCLUSIONS -->
-    <div class="ff-section">
-        <div class="ff-section-label"><span><?php esc_html_e('URL exclusions','pubexa');?></span></div>
+        <div class="ff-section-label"><span><?php esc_html_e('Where to show','pubexa');?></span></div>
         <div class="ff-section-content">
             <div class="ff-field" style="padding-top:16px;padding-bottom:16px;">
-                <div class="ff-field-label"><?php esc_html_e('Exclude specific URLs','pubexa');?></div>
-                <textarea name="pubexa_desktop_exclude_urls" rows="4" class="ff-input" style="resize:vertical;font-family:monospace;" placeholder="/blog/private/&#10;https://example.com/landing/" dir="ltr"><?php echo esc_textarea($exclude_urls);?></textarea>
-                <div class="ff-field-hint" style="margin-top:8px;"><?php esc_html_e('Enter one URL or path per line to skip automatic insertion on matching pages.','pubexa');?></div>
-            </div>
-        </div>
-    </div>
-
-    <!-- HOW TO USE THE SHORTCODE -->
-    <div class="ff-section">
-        <div class="ff-section-label"><span><?php esc_html_e('How to use the shortcode','pubexa');?></span></div>
-        <div class="ff-section-content">
-            <div class="ff-field" style="padding-top:16px;padding-bottom:16px;">
-                <div class="ff-field-hint" style="margin-bottom:8px;"><?php esc_html_e('Paste this shortcode where you want ads to appear. Add count to choose how many cards (1-12):','pubexa');?></div>
-                <code style="display:inline-block;padding:6px 10px;background:#f6f7f7;border:1px solid #e5e5e5;border-radius:6px;font-size:13px;direction:ltr;">[pubexa_ad count="4"]</code>
-                <div class="ff-field-hint" style="margin-top:10px;"><?php esc_html_e('Cards use the same layout as the post row. There is also an "PubExa Ad" widget for Elementor with the same option.','pubexa');?></div>
-                <div style="margin-top:18px;padding-top:16px;border-top:1px solid #eee;">
-                    <div class="ff-field-hint" style="margin-bottom:8px;"><?php esc_html_e('Wide leaderboard banner (970×90). Paste this where you want a full-width banner to appear:','pubexa');?></div>
-                    <code style="display:inline-block;padding:6px 10px;background:#f6f7f7;border:1px solid #e5e5e5;border-radius:6px;font-size:13px;direction:ltr;">[pubexa_leader]</code>
-                    <div class="ff-field-hint" style="margin-top:10px;"><?php esc_html_e('Shows a 970×90 image banner on desktop only. It reserves its space and fades in smoothly; if no banner is available the space collapses gently. Requires Desktop ads enabled and a connected Site ID.','pubexa');?></div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- DESKTOP DELIVERY STATUS -->
-    <div class="ff-section">
-        <div class="ff-section-label"><span><?php esc_html_e('Desktop delivery status','pubexa');?></span></div>
-        <div class="ff-section-content">
-            <div class="ff-field" style="padding-top:16px;padding-bottom:16px;">
-                <div class="ff-field-hint" style="margin-bottom:12px;"><?php esc_html_e('Use this section to understand why a desktop ad may not appear on the current page.','pubexa');?></div>
-                <table style="width:100%;max-width:640px;border-collapse:collapse;font-size:13px;">
-                    <tbody>
-                        <tr><td style="padding:6px 0;color:#555;width:50%;"><?php esc_html_e('Connection status','pubexa');?></td>
-                            <td style="padding:6px 0;color:#111;"><?php echo $connected ? esc_html__('Connected','pubexa') : esc_html__('Not connected','pubexa'); ?></td></tr>
-                        <tr><td style="padding:6px 0;color:#555;"><?php esc_html_e('Site ID present','pubexa');?></td>
-                            <td style="padding:6px 0;color:#111;"><?php echo $sid_present ? esc_html__('Yes','pubexa') : esc_html__('No','pubexa'); ?></td></tr>
-                        <tr><td style="padding:6px 0;color:#555;"><?php esc_html_e('Desktop ads enabled','pubexa');?></td>
-                            <td style="padding:6px 0;color:#111;"><?php echo $de_enabled ? esc_html__('Yes','pubexa') : esc_html__('No','pubexa'); ?></td></tr>
-                        <tr><td style="padding:6px 0;color:#555;"><?php esc_html_e('Placement mode','pubexa');?></td>
-                            <td style="padding:6px 0;color:#111;"><?php echo esc_html($placements[$placement][0] ?? $placement); ?></td></tr>
-                        <tr><td style="padding:6px 0;color:#555;"><?php esc_html_e('Automatic insertion active','pubexa');?></td>
-                            <td style="padding:6px 0;color:#111;"><?php echo $auto_active ? esc_html__('Yes','pubexa') : esc_html__('No','pubexa'); ?></td></tr>
-                        <tr><td style="padding:6px 0;color:#555;"><?php esc_html_e('Shortcode detected on current page','pubexa');?></td>
-                            <td style="padding:6px 0;color:#777;font-style:italic;"><?php esc_html_e('Not applicable in admin','pubexa');?></td></tr>
-                        <tr><td style="padding:6px 0;color:#555;"><?php esc_html_e('Automatic insertion blocked by shortcode rule','pubexa');?></td>
-                            <td style="padding:6px 0;color:#111;"><?php echo $prefer_sc ? esc_html__('Yes, when a page contains [pubexa_ad]','pubexa') : esc_html__('No','pubexa'); ?></td></tr>
-                        <tr><td style="padding:6px 0;color:#555;"><?php esc_html_e('Current page excluded by page type rule','pubexa');?></td>
-                            <td style="padding:6px 0;color:#111;">
-                                <?php echo esc_html( sprintf( /* translators: %s: comma-separated list of skipped page types */ __('Skipped page types: %s','pubexa'), $skipped_types_str ) ); ?>
-                                <span style="color:#777;font-style:italic;"> &mdash; <?php esc_html_e('evaluated on the front-end page, not in admin','pubexa');?></span>
-                            </td></tr>
-                        <tr><td style="padding:6px 0;color:#555;"><?php esc_html_e('Current page excluded by URL rule','pubexa');?></td>
-                            <td style="padding:6px 0;color:#111;">
-                                <?php echo esc_html( sprintf( /* translators: %d: number of URL rules configured */ _n('%d URL rule configured', '%d URL rules configured', $excl_count, 'pubexa'), $excl_count ) ); ?>
-                                <span style="color:#777;font-style:italic;"> &mdash; <?php esc_html_e('evaluated on the front-end page, not in admin','pubexa');?></span>
-                            </td></tr>
-                    </tbody>
-                </table>
+                <div class="ff-field-hint" style="margin-bottom:12px;"><?php esc_html_e('These rules apply to the cards only. The tabs have their own list on the Tabs screen.','pubexa');?></div>
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0;"><input type="checkbox" name="pubexa_cards_hide_home" value="1" <?php checked(1,$hide_home);?>> <?php esc_html_e('Not on the home page','pubexa');?></label>
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0;"><input type="checkbox" name="pubexa_cards_skip_posts" value="1" <?php checked(1,$skip_posts);?>> <?php esc_html_e('Not on posts','pubexa');?></label>
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0;"><input type="checkbox" name="pubexa_cards_skip_pages" value="1" <?php checked(1,$skip_pages);?>> <?php esc_html_e('Not on pages','pubexa');?></label>
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0;"><input type="checkbox" name="pubexa_cards_skip_archives" value="1" <?php checked(1,$skip_arch);?>> <?php esc_html_e('Not on archives','pubexa');?></label>
+                <div class="ff-field-label" style="margin-top:16px;"><?php esc_html_e('Addresses to skip','pubexa');?></div>
+                <textarea name="pubexa_cards_exclude_urls" class="ff-input" rows="4" style="max-width:520px;" placeholder="/about/&#10;/contact/"><?php echo esc_textarea($excl);?></textarea>
+                <div class="ff-field-hint" style="margin-top:8px;"><?php esc_html_e('One address per line. A trailing * matches everything under it.','pubexa');?></div>
             </div>
         </div>
     </div>
 
     </form>
     <?php
-    pubexa_shortcode_reference(array('ad','leader'), __('Shortcodes for desktop','pubexa'));
+    pubexa_shortcode_reference(array('row','column','ad','leader'), __('Shortcodes','pubexa'));
     pubexa_admin_close();
 }
+
+function pubexa_page_analytics(){
+    if(!current_user_can('manage_options'))wp_die();
+    pubexa_admin_topbar('pubexa-reports');
+    pubexa_local_analytics_page();
+    echo '</div></div>';
+}
+
+// ── PAGE 6 — DESKTOP ──────────────────────────────────────────────────────────
+
 
 // PAGE CONTEXT
 function pubexa_get_page_context(){
@@ -1284,6 +1044,27 @@ function pubexa_get_visitor_ip(){
     return'';
 }
 
+
+/**
+ * Page-level visibility for the tabs. Mirrors pubexa_cards_visible_here(), but
+ * reads the tabs' own list — the two units never share a rule.
+ */
+function pubexa_tabs_visible_here(){
+    if((int)get_option('pubexa_tabs_hide_home',0)===1 && (is_front_page()||is_home())) return false;
+    if((int)get_option('pubexa_tabs_skip_posts',0)===1    && is_singular('post'))      return false;
+    if((int)get_option('pubexa_tabs_skip_pages',0)===1    && is_page())                return false;
+    if((int)get_option('pubexa_tabs_skip_archives',0)===1 && (is_archive()||is_category()||is_tag())) return false;
+    $rules=(string)get_option('pubexa_tabs_exclude_urls','');
+    if(trim($rules)!==''){
+        $req=isset($_SERVER['REQUEST_URI'])?esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])):'';
+        $cur=home_url($req);
+        foreach(preg_split('/[\r\n]+/',$rules) as $line){
+            $line=trim($line);
+            if($line!=='' && strpos($cur,$line)!==false) return false;
+        }
+    }
+    return true;
+}
 
 // FRONTEND INJECT
 // The visitor-id helper is enqueued (not printed inline) and runs in the head, so
@@ -1332,11 +1113,11 @@ function pubexa_inject(){
     if(is_admin())return;
     $source=get_option('pubexa_ad_source','preview');
     if($source==='off')return;
-    if((int)get_option('pubexa_hide_on_home',0)===1 && (is_front_page()||is_home()))return;
+    if(!pubexa_tabs_visible_here())return;
     // Page-level opt-out: Elementor Page Settings → PubExa → "Hide mobile ads on this page".
     if (is_singular()) {
         $ff_pid = get_queried_object_id();
-        if ($ff_pid && (int) get_post_meta($ff_pid, '_pubexa_hide_mobile_ads', true) === 1) return;
+        if ($ff_pid && (int) get_post_meta($ff_pid, '_pubexa_hide_tabs', true) === 1) return;
     }
     // nohome: אל תציג לשוניות בדף הבית
     if($source==='nohome'){
@@ -1382,7 +1163,6 @@ function pubexa_inject(){
     if(!$client_serve && empty($safe))return;
     $gap=absint(get_option('pubexa_scroll_gap',300));
     $header_offset=absint(get_option('pubexa_header_offset',0));
-    $vh=absint(get_option('pubexa_tab_height',12));
     $anim=pubexa_sanitize_animation(get_option('pubexa_animation','')?:pubexa_default_animation());
     $alpha=round(absint(get_option('pubexa_bg_opacity',88))/100,2);
     $carr=json_decode(get_option('pubexa_colors',''),true)?:pubexa_default_colors();
@@ -1431,7 +1211,6 @@ function pubexa_inject(){
         'serve_client'  => (bool) $client_serve,
         'is_hybrid'     => ($source === 'hybrid'),
         'gap'           => (int) $gap,
-        'vh'            => (int) $vh,
         'dir'           => $dir,
         'colors'        => array_values($crgba),
         'track'         => $turl,
@@ -1466,7 +1245,7 @@ function pubexa_inject(){
 // ── DESKTOP SHORTCODE [pubexa_ad] ───────────────────────────────────────────
 // Policy enforced here:
 //   * Desktop ads show only on desktop screens. Never on mobile screens.
-//   * Master on/off = pubexa_desktop_placement ('off' disables desktop ads).
+//   * Master on/off = pubexa_cards_mode ('off' disables every card unit).
 //   * Only fires when Ad Source = Remote or Hybrid, and Server URL + Site ID are set.
 //   * If those conditions fail or the page has no shortcode, nothing is rendered
 //     and no request is sent to the PubExa Ad server.
@@ -1475,7 +1254,8 @@ function pubexa_shortcode_ad($atts = []) {
     if (is_admin()) return '';
     // Page-level opt-out: Elementor Page Settings -> PubExa -> "Hide desktop ads on this page".
     $ff_pid = is_singular() ? get_queried_object_id() : 0;
-    if ($ff_pid && (int) get_post_meta($ff_pid, '_pubexa_hide_desktop_ads', true) === 1) return '';
+    if ($ff_pid && (int) get_post_meta($ff_pid, '_pubexa_hide_cards', true) === 1) return '';
+    if (!pubexa_cards_shortcodes_allowed()) return '';
     // A manually placed [pubexa_ad] renders a card row (same layout as the post row),
     // with a chosen number of cards. Like [pubexa_column], it follows the card settings
     // and is independent of the automatic-insertion placement.
@@ -1499,10 +1279,10 @@ function pubexa_shortcode_leader($atts = []) {
     if (is_admin()) return '';
     // Page-level opt-out shares the desktop flag: Elementor → "Hide desktop ads on this page".
     $ff_pid = is_singular() ? get_queried_object_id() : 0;
-    if ($ff_pid && (int) get_post_meta($ff_pid, '_pubexa_hide_desktop_ads', true) === 1) return '';
-    if (get_option('pubexa_desktop_placement', 'auto_only') === 'off') return '';
-    $source = get_option('pubexa_ad_source', 'preview');
-    if (!in_array($source, ['remote', 'hybrid'], true)) return '';
+    if ($ff_pid && (int) get_post_meta($ff_pid, '_pubexa_hide_cards', true) === 1) return '';
+    // The wide banner has no settings of its own by design: pasting the
+    // shortcode is what turns it on. It serves from the network only, so a
+    // connected site is the single requirement.
     $surl = PUBEXA_SERVER_URL;
     $sid  = trim((string) get_option('pubexa_site_id', ''));
     if ($sid === '') return '';
@@ -1534,7 +1314,7 @@ function pubexa_cards_mode() {
 function pubexa_cards_visible_here() {
     if (pubexa_cards_mode() === 'off') return false;
     if ((int) get_option('pubexa_cards_hide_home', 0) === 1 && (is_front_page() || is_home())) return false;
-    $list = trim((string) get_option('pubexa_cards_hide_urls', ''));
+    $list = trim((string) get_option('pubexa_cards_exclude_urls', ''));
     if ($list !== '') {
         $cur = (is_ssl() ? 'https://' : 'http://') . sanitize_text_field(wp_unslash($_SERVER['HTTP_HOST'] ?? '')) . sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'] ?? ''));
         foreach (preg_split('/[\r\n]+/', $list) as $line) {
@@ -1545,12 +1325,27 @@ function pubexa_cards_visible_here() {
     return true;
 }
 
+/**
+ * Placement gates. The cards source ('off') is the only off switch; placement
+ * decides whether a unit may appear automatically, by shortcode, or both.
+ */
+function pubexa_cards_shortcodes_allowed() {
+    // A shortcode the publisher pasted by hand is never silenced by a setting.
+    // The only thing that can stop it is the cards source being off, which
+    // pubexa_cards_visible_here() already checks.
+    return pubexa_cards_visible_here();
+}
+function pubexa_cards_auto_allowed() {
+    if (is_admin() || is_feed()) return false;
+    if (!pubexa_cards_visible_here()) return false;
+    return (int) get_option('pubexa_cards_auto_insert', 1) === 1;
+}
+
 add_shortcode('pubexa_row', 'pubexa_shortcode_row');
 function pubexa_shortcode_row($atts = []) {
     if (is_admin()) return '';
-    if (!(int) get_option('pubexa_cardrow_enabled', 0)) return '';
+    if (!pubexa_cards_shortcodes_allowed()) return '';
     if (!pubexa_cards_visible_here()) return '';
-    if (get_option('pubexa_cardrow_placement', 'shortcode_only') === 'auto_before_footer') return '';
     $a = shortcode_atts(['count' => '', 'width' => '', 'shadow' => ''], is_array($atts) ? $atts : [], 'pubexa_row');
     $count = ($a['count'] !== '') ? max(1, min(12, (int) $a['count'])) : null;
     $shadow = ($a['shadow'] !== '') ? $a['shadow'] : null;
@@ -1561,9 +1356,9 @@ add_action('get_footer', 'pubexa_cardrow_auto_footer');
 function pubexa_cardrow_auto_footer() {
     if (is_admin() || is_feed()) return;
     static $done = false; if ($done) return;
-    if (!(int) get_option('pubexa_cardrow_enabled', 0)) return;
+    if (!pubexa_cards_auto_allowed()) return;
+    if (!(int) get_option('pubexa_cards_pos_before_footer', 0)) return;
     if (!pubexa_cards_visible_here()) return;
-    if (get_option('pubexa_cardrow_placement', 'shortcode_only') !== 'auto_before_footer') return;
     $done = true;
     echo pubexa_render_cardrow(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- returns markup built with esc_attr/wp_json_encode
 }
@@ -1575,7 +1370,7 @@ function pubexa_render_cardrow($mode = 'row', $count_override = null, $hide_mobi
     $sid  = trim((string) get_option('pubexa_site_id', ''));
     if ($cards_mode !== 'internal' && $sid === '') return '';
     $turl  = preg_replace('#/serve(\?.*)?$#', '/track', $surl);
-    $count = ($count_override !== null) ? (int) $count_override : (int) get_option('pubexa_cardrow_count', 3);
+    $count = ($count_override !== null) ? (int) $count_override : (int) get_option('pubexa_cards_count_before_footer', 3);
     if ($count < 1) $count = 1; if ($count > 12) $count = 12;
     $mode = ($mode === 'column') ? 'column' : 'row';
 
@@ -1627,14 +1422,14 @@ function pubexa_render_cardrow($mode = 'row', $count_override = null, $hide_mobi
     // content area has no width limit of its own.
     $maxw = ($width_override !== null)
         ? pubexa_sanitize_cardrow_maxwidth($width_override)
-        : (int) get_option('pubexa_cardrow_maxwidth', 0);
+        : (int) get_option('pubexa_cards_maxwidth', 0);
     $style = ($maxw > 0) ? ' style="--pubexa-row-maxw:' . (int) $maxw . 'px;"' : '';
 
     // Per-card drop shadow. Elementor placements pass 'none' and use the
     // widget's own shadow control instead, which is far more expressive.
     $shadow = ($shadow_override !== null)
         ? pubexa_sanitize_cardrow_shadow($shadow_override)
-        : pubexa_sanitize_cardrow_shadow(get_option('pubexa_cardrow_shadow', 'none'));
+        : pubexa_sanitize_cardrow_shadow(get_option('pubexa_cards_shadow', 'none'));
     if ($shadow !== 'none') $classes .= ' pubexa-row--shadow-' . $shadow;
 
     return '<div class="' . esc_attr($classes) . '"'
@@ -1646,7 +1441,9 @@ function pubexa_render_cardrow($mode = 'row', $count_override = null, $hide_mobi
 add_shortcode('pubexa_column', 'pubexa_shortcode_column');
 function pubexa_shortcode_column($atts = []) {
     if (is_admin()) return '';
-    if (!pubexa_cards_visible_here()) return '';
+    if (!pubexa_cards_shortcodes_allowed()) return '';
+    $ff_pid = is_singular() ? get_queried_object_id() : 0;
+    if ($ff_pid && (int) get_post_meta($ff_pid, '_pubexa_hide_cards', true) === 1) return '';
     $a = shortcode_atts(['count' => '', 'hide_mobile' => '1', 'width' => '', 'shadow' => ''], $atts, 'pubexa_column');
     $count = ($a['count'] !== '') ? (int) $a['count'] : null;
     $hide_mobile = ((string) $a['hide_mobile'] !== '0');
@@ -1705,22 +1502,19 @@ function pubexa_desktop_auto_insert($content) {
     if (!function_exists('is_main_query') || !is_main_query())    return $content;
     // Page-level opt-out: Elementor Page Settings → PubExa → "Hide desktop ads on this page".
     $ff_pid = get_the_ID();
-    if ($ff_pid && (int) get_post_meta($ff_pid, '_pubexa_hide_desktop_ads', true) === 1) return $content;
-    if (get_option('pubexa_desktop_placement', 'auto_only') === 'off') return $content;
-    if (!pubexa_is_connected())                                return $content;
-    $source = get_option('pubexa_ad_source', 'preview');
-    if (!in_array($source, ['remote', 'hybrid'], true))           return $content;
-    $placement = get_option('pubexa_desktop_placement', 'auto_only');
-    if (!in_array($placement, ['auto_only', 'shortcode_and_auto'], true)) return $content;
+    if ($ff_pid && (int) get_post_meta($ff_pid, '_pubexa_hide_cards', true) === 1) return $content;
+    // The cards source is the only off switch; the tab source no longer has any
+    // say over the cards.
+    if (!pubexa_cards_auto_allowed())                             return $content;
     if (pubexa_desktop_page_type_excluded())                   return $content;
     if (pubexa_desktop_url_excluded())                         return $content;
     // Shortcode-priority: if page already has [pubexa_ad], don't auto-add another.
-    if ((int) get_option('pubexa_desktop_prefer_shortcode', 1) === 1
+    if ((int) get_option('pubexa_cards_prefer_shortcode', 1) === 1
         && has_shortcode($content, 'pubexa_ad'))               return $content;
 
-    $pos_before = (int) get_option('pubexa_desktop_auto_pos_before_content',    0) === 1;
-    $pos_para2  = (int) get_option('pubexa_desktop_auto_pos_after_paragraph_2', 1) === 1;
-    $pos_after  = (int) get_option('pubexa_desktop_auto_pos_after_content',     0) === 1;
+    $pos_before = (int) get_option('pubexa_cards_pos_before_content',    0) === 1;
+    $pos_para2  = (int) get_option('pubexa_cards_pos_after_para2', 1) === 1;
+    $pos_after  = (int) get_option('pubexa_cards_pos_after_content',     0) === 1;
     if (!$pos_before && !$pos_para2 && !$pos_after) return $content;
 
     // Apply insertions in a fixed order that preserves offsets:
@@ -1758,15 +1552,15 @@ function pubexa_desktop_inject_after_paragraph_2($content, $shortcode) {
 }
 
 function pubexa_desktop_page_type_excluded() {
-    if ((int) get_option('pubexa_desktop_skip_home', 0)     === 1 && (is_front_page() || is_home())) return true;
-    if ((int) get_option('pubexa_desktop_skip_posts', 0)    === 1 && is_singular('post'))            return true;
-    if ((int) get_option('pubexa_desktop_skip_pages', 0)    === 1 && is_singular('page'))            return true;
-    if ((int) get_option('pubexa_desktop_skip_archives', 0) === 1 && is_archive())                   return true;
+    if ((int) get_option('pubexa_cards_hide_home', 0)     === 1 && (is_front_page() || is_home())) return true;
+    if ((int) get_option('pubexa_cards_skip_posts', 0)    === 1 && is_singular('post'))            return true;
+    if ((int) get_option('pubexa_cards_skip_pages', 0)    === 1 && is_singular('page'))            return true;
+    if ((int) get_option('pubexa_cards_skip_archives', 0) === 1 && is_archive())                   return true;
     return false;
 }
 
 function pubexa_desktop_url_excluded() {
-    $raw = (string) get_option('pubexa_desktop_exclude_urls', '');
+    $raw = (string) get_option('pubexa_cards_exclude_urls', '');
     if ($raw === '') return false;
     $req_uri  = isset($_SERVER['REQUEST_URI']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])) : '/';
     $full_url = home_url($req_uri);
@@ -1797,27 +1591,23 @@ add_action('wp_footer', 'pubexa_desktop_auto_js', 5);
 function pubexa_desktop_auto_js() {
     if (is_admin() || is_feed() || !is_singular()) return;
     static $done = false; if ($done) return;
-    $placement = get_option('pubexa_desktop_placement', 'auto_only');
-    if (!in_array($placement, ['auto_only', 'shortcode_and_auto'], true)) return;
-    if (!pubexa_is_connected()) return;
-    $source = get_option('pubexa_ad_source', 'preview');
-    if (!in_array($source, ['remote', 'hybrid'], true)) return;
+    if (!pubexa_cards_auto_allowed()) return;
     $pid = get_queried_object_id();
-    if ($pid && (int) get_post_meta($pid, '_pubexa_hide_desktop_ads', true) === 1) return;
+    if ($pid && (int) get_post_meta($pid, '_pubexa_hide_cards', true) === 1) return;
     if (pubexa_desktop_page_type_excluded()) return;
     if (pubexa_desktop_url_excluded()) return;
-    $pos_before = (int) get_option('pubexa_desktop_auto_pos_before_content',    0) === 1;
-    $pos_para2  = (int) get_option('pubexa_desktop_auto_pos_after_paragraph_2', 1) === 1;
-    $pos_after  = (int) get_option('pubexa_desktop_auto_pos_after_content',     0) === 1;
+    $pos_before = (int) get_option('pubexa_cards_pos_before_content',    0) === 1;
+    $pos_para2  = (int) get_option('pubexa_cards_pos_after_para2', 1) === 1;
+    $pos_after  = (int) get_option('pubexa_cards_pos_after_content',     0) === 1;
     if (!$pos_before && !$pos_para2 && !$pos_after) return;
     if (trim((string) get_option('pubexa_site_id', '')) === '') return;
-    $prefer_sc = (int) get_option('pubexa_desktop_prefer_shortcode', 1) === 1;
+    $prefer_sc = (int) get_option('pubexa_cards_prefer_shortcode', 1) === 1;
     $done = true;
 
     $slots = '';
-    if ($pos_before) { $r = pubexa_render_cardrow('row', max(1,min(12,(int)get_option('pubexa_desktop_pos_before_count',1)))); if ($r !== '') $slots .= '<div class="pubexa-di-slot" data-pos="before" style="display:none">'.$r.'</div>'; }
-    if ($pos_para2)  { $r = pubexa_render_cardrow('row', max(1,min(12,(int)get_option('pubexa_desktop_pos_para2_count',1))));  if ($r !== '') $slots .= '<div class="pubexa-di-slot" data-pos="para2" style="display:none">'.$r.'</div>'; }
-    if ($pos_after)  { $r = pubexa_render_cardrow('row', max(1,min(12,(int)get_option('pubexa_desktop_pos_after_count',1))));  if ($r !== '') $slots .= '<div class="pubexa-di-slot" data-pos="after" style="display:none">'.$r.'</div>'; }
+    if ($pos_before) { $r = pubexa_render_cardrow('row', max(1,min(12,(int)get_option('pubexa_cards_count_before_content',1)))); if ($r !== '') $slots .= '<div class="pubexa-di-slot" data-pos="before" style="display:none">'.$r.'</div>'; }
+    if ($pos_para2)  { $r = pubexa_render_cardrow('row', max(1,min(12,(int)get_option('pubexa_cards_count_after_para2',1))));  if ($r !== '') $slots .= '<div class="pubexa-di-slot" data-pos="para2" style="display:none">'.$r.'</div>'; }
+    if ($pos_after)  { $r = pubexa_render_cardrow('row', max(1,min(12,(int)get_option('pubexa_cards_count_after_content',1))));  if ($r !== '') $slots .= '<div class="pubexa-di-slot" data-pos="after" style="display:none">'.$r.'</div>'; }
     if ($slots === '') return;
     echo $slots; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- markup from pubexa_render_cardrow(), built with esc_attr()
 
@@ -1827,32 +1617,56 @@ function pubexa_desktop_auto_js() {
     ]).';','before');
 }
 
+// ── PER-PAGE OPT-OUTS (classic and block editor) ──────────────────────────────
+// The same two switches Elementor exposes in Page Settings, available to every
+// site: without this they existed only for Elementor users, which is why nobody
+// found them.
+add_action('add_meta_boxes', 'pubexa_add_optout_metabox');
+function pubexa_add_optout_metabox(){
+    foreach(get_post_types(array('public'=>true)) as $pt){
+        add_meta_box('pubexa_optout', __('PubExa','pubexa'), 'pubexa_render_optout_metabox', $pt, 'side', 'default');
+    }
+}
+function pubexa_render_optout_metabox($post){
+    wp_nonce_field('pubexa_optout_save','pubexa_optout_nonce');
+    $tabs  = (int) get_post_meta($post->ID,'_pubexa_hide_tabs',true);
+    $cards = (int) get_post_meta($post->ID,'_pubexa_hide_cards',true);
+    ?>
+    <p style="margin:6px 0;">
+        <label><input type="checkbox" name="pubexa_hide_tabs" value="1" <?php checked(1,$tabs);?>> <?php esc_html_e('Hide the tabs on this page','pubexa');?></label>
+    </p>
+    <p style="margin:6px 0;">
+        <label><input type="checkbox" name="pubexa_hide_cards" value="1" <?php checked(1,$cards);?>> <?php esc_html_e('Hide the cards on this page','pubexa');?></label>
+    </p>
+    <p style="margin:10px 0 2px;color:#666;font-size:12px;"><?php esc_html_e('These apply to this page only and override the site settings.','pubexa');?></p>
+    <?php
+}
+add_action('save_post','pubexa_save_optout_metabox');
+function pubexa_save_optout_metabox($post_id){
+    if(defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) return;
+    if(!isset($_POST['pubexa_optout_nonce'])) return;
+    if(!wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['pubexa_optout_nonce'])),'pubexa_optout_save')) return;
+    if(!current_user_can('edit_post',$post_id)) return;
+    update_post_meta($post_id,'_pubexa_hide_tabs',  isset($_POST['pubexa_hide_tabs'])  ? 1 : 0);
+    update_post_meta($post_id,'_pubexa_hide_cards', isset($_POST['pubexa_hide_cards']) ? 1 : 0);
+}
+
 // ACTIVATION
 register_activation_hook(__FILE__,'pubexa_activate');
 function pubexa_activate(){
     // The server URL is no longer publisher-editable. Drop stale values saved by
     // pre-4.11 installs so get_option() can't shadow the PUBEXA_SERVER_URL constant.
     delete_option('pubexa_server_url');
-    add_option('pubexa_ad_source','preview');
-    add_option('pubexa_header_offset',0);
-    add_option('pubexa_site_id','');add_option('pubexa_scroll_gap',300);
-    add_option('pubexa_tab_height',15);add_option('pubexa_animation','');add_option('pubexa_animation_bottom','none');add_option('pubexa_bg_opacity',88);
-    add_option('pubexa_colors','');add_option('pubexa_settings_hash','');
-    add_option('pubexa_desktop_placement','auto_only');
+    // Every default comes from the settings map, so a new option can never be
+    // added in one place and forgotten in another.
+    foreach(pubexa_settings_map()['settings'] as $key=>$def){
+        add_option($key,$def['default']);
+    }
+    add_option('pubexa_settings_hash','');
     // Remove the single-value predecessor that existed in a 4.13.0 dev build.
     delete_option('pubexa_desktop_auto_position');
-    add_option('pubexa_desktop_auto_pos_before_content',0);
-    add_option('pubexa_desktop_auto_pos_after_paragraph_2',1);
-    add_option('pubexa_desktop_auto_pos_after_content',0);
-    add_option('pubexa_desktop_pos_before_count',1);
-    add_option('pubexa_desktop_pos_para2_count',1);
-    add_option('pubexa_desktop_pos_after_count',1);
-    add_option('pubexa_desktop_skip_home',0);
-    add_option('pubexa_desktop_skip_posts',0);
-    add_option('pubexa_desktop_skip_pages',0);
-    add_option('pubexa_desktop_skip_archives',0);
-    add_option('pubexa_desktop_prefer_shortcode',1);
-    add_option('pubexa_desktop_exclude_urls','');
+    // A fresh install has nothing to migrate.
+    add_option('pubexa_schema_version',PUBEXA_SCHEMA_VERSION);
     pubexa_local_ads_create_tables();
 }
 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- deactivation cleanup of the plugin's own transients on the core options table; patterns bound via %s

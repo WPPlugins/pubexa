@@ -21,52 +21,16 @@ define( 'PUBEXA_TRANSFER_FORMAT', 1 );
  * are intentionally absent — they are per-install identity or derived state.
  */
 function pubexa_transfer_option_map() {
-	return array(
-		// General (connection-adjacent, safe to share).
-		'pubexa_cookie_mode'                        => 'pubexa_sanitize_cookie_mode',
-		'pubexa_cookie_text'                        => 'sanitize_text_field',
-		'pubexa_privacy_url'                        => 'esc_url_raw',
-		'pubexa_cookie_url'                         => 'esc_url_raw',
-		// Mobile.
-		'pubexa_ad_source'                          => 'pubexa_sanitize_source',
-		'pubexa_hide_on_home'                       => 'absint',
-		'pubexa_header_offset'                      => 'absint',
-		'pubexa_scroll_gap'                         => 'pubexa_sanitize_scroll_gap',
-		'pubexa_tab_height'                         => 'pubexa_sanitize_tab_height',
-		'pubexa_animation'                          => 'pubexa_sanitize_animation',
-		'pubexa_animation_bottom'                   => 'pubexa_sanitize_anim_bottom',
-		'pubexa_bg_opacity'                         => 'pubexa_sanitize_opacity',
-		'pubexa_colors'                             => 'pubexa_sanitize_colors',
-		// Desktop.
-		'pubexa_desktop_placement'                  => 'pubexa_sanitize_desktop_placement',
-		'pubexa_desktop_auto_pos_before_content'    => 'absint',
-		'pubexa_desktop_auto_pos_after_paragraph_2' => 'absint',
-		'pubexa_desktop_auto_pos_after_content'     => 'absint',
-		'pubexa_desktop_pos_before_count'           => 'pubexa_sanitize_cardrow_count',
-		'pubexa_desktop_pos_para2_count'            => 'pubexa_sanitize_cardrow_count',
-		'pubexa_desktop_pos_after_count'            => 'pubexa_sanitize_cardrow_count',
-		'pubexa_desktop_skip_home'                  => 'absint',
-		'pubexa_desktop_skip_posts'                 => 'absint',
-		'pubexa_desktop_skip_pages'                 => 'absint',
-		'pubexa_desktop_skip_archives'              => 'absint',
-		'pubexa_desktop_prefer_shortcode'           => 'absint',
-		'pubexa_desktop_exclude_urls'               => 'pubexa_sanitize_desktop_exclude_urls',
-		// Post row.
-		'pubexa_cardrow_enabled'                    => 'absint',
-		'pubexa_cardrow_count'                      => 'pubexa_sanitize_cardrow_count',
-		'pubexa_cardrow_maxwidth'                   => 'pubexa_sanitize_cardrow_maxwidth',
-		'pubexa_cardrow_shadow'                     => 'pubexa_sanitize_cardrow_shadow',
-		'pubexa_cardrow_placement'                  => 'pubexa_sanitize_cardrow_placement',
-		// Cards page (registered outside the four groups).
-		'pubexa_cards_mode'                         => 'sanitize_text_field',
-		'pubexa_cards_hide_home'                    => 'absint',
-		'pubexa_cards_hide_urls'                    => 'sanitize_textarea_field',
-	);
-}
-
-/** Local ads columns that travel. id / created_at / updated_at are regenerated. */
-function pubexa_transfer_ad_columns() {
-	return array( 'title', 'ad_text', 'ad_text2', 'url', 'ad_type', 'image_url', 'new_tab', 'nofollow', 'status' );
+	$map = pubexa_settings_map();
+	$out = array();
+	foreach ( $map['settings'] as $key => $def ) {
+		// 'transfer' => false marks per-install identity that must not travel.
+		if ( isset( $def['transfer'] ) && false === $def['transfer'] ) {
+			continue;
+		}
+		$out[ $key ] = $def['sanitize'];
+	}
+	return $out;
 }
 
 // ── MENU ──────────────────────────────────────────────────────────────────────
@@ -269,8 +233,77 @@ function pubexa_transfer_handle_import() {
 	exit;
 }
 
+
+/**
+ * A file exported by 1.6.x carries the old option names. Without this the
+ * import loop simply would not find them and the target site would silently
+ * keep its defaults — the exact failure the single settings map exists to
+ * prevent, arriving from outside instead of from the code.
+ *
+ * @param array $settings Raw settings block from the import file.
+ * @return array Settings keyed by current option names.
+ */
+function pubexa_transfer_upgrade_payload( $settings ) {
+	if ( ! is_array( $settings ) ) {
+		return array();
+	}
+
+	foreach ( pubexa_migration_renames() as $from => $to ) {
+		if ( array_key_exists( $from, $settings ) && ! array_key_exists( $to, $settings ) ) {
+			$settings[ $to ] = $settings[ $from ];
+		}
+	}
+
+	// Three old home-page switches, one new one.
+	if ( ! array_key_exists( 'pubexa_cards_hide_home', $settings ) && array_key_exists( 'pubexa_desktop_skip_home', $settings ) ) {
+		$settings['pubexa_cards_hide_home'] = (int) $settings['pubexa_desktop_skip_home'] ? 1 : 0;
+	}
+
+	// Two old exclusion lists, one new one.
+	$urls = array();
+	foreach ( array( 'pubexa_desktop_exclude_urls', 'pubexa_cards_hide_urls', 'pubexa_cards_exclude_urls' ) as $key ) {
+		if ( empty( $settings[ $key ] ) || ! is_string( $settings[ $key ] ) ) {
+			continue;
+		}
+		foreach ( preg_split( '/[\r\n]+/', $settings[ $key ] ) as $line ) {
+			$line = trim( $line );
+			if ( '' !== $line && ! in_array( $line, $urls, true ) ) {
+				$urls[] = $line;
+			}
+		}
+	}
+	if ( $urls ) {
+		$settings['pubexa_cards_exclude_urls'] = implode( "\n", $urls );
+	}
+
+	// The post row's own placement became the fourth automatic position.
+	if ( ! array_key_exists( 'pubexa_cards_pos_before_footer', $settings ) ) {
+		$on = ! empty( $settings['pubexa_cardrow_enabled'] )
+			&& isset( $settings['pubexa_cardrow_placement'] )
+			&& 'auto_before_footer' === $settings['pubexa_cardrow_placement'];
+		$settings['pubexa_cards_pos_before_footer'] = $on ? 1 : 0;
+	}
+
+	// The three-way placement selector became a yes/no for automatic insertion.
+	if ( ! array_key_exists( 'pubexa_cards_auto_insert', $settings ) ) {
+		$placement = isset( $settings['pubexa_cards_placement'] ) ? (string) $settings['pubexa_cards_placement'] : '';
+		if ( '' === $placement && isset( $settings['pubexa_desktop_placement'] ) ) {
+			$placement = (string) $settings['pubexa_desktop_placement'];
+		}
+		if ( '' !== $placement ) {
+			$settings['pubexa_cards_auto_insert'] = in_array( $placement, array( 'auto_only', 'shortcode_and_auto' ), true ) ? 1 : 0;
+		}
+		if ( 'off' === $placement && empty( $settings['pubexa_cardrow_enabled'] ) ) {
+			$settings['pubexa_cards_mode'] = 'off';
+		}
+	}
+
+	return $settings;
+}
+
 /** Write imported settings through the SAME sanitizer each option registers. */
 function pubexa_transfer_apply_settings( $settings ) {
+	$settings = pubexa_transfer_upgrade_payload( $settings );
 	$map   = pubexa_transfer_option_map();
 	$count = 0;
 	foreach ( $map as $opt => $sanitizer ) {
@@ -413,7 +446,7 @@ function pubexa_page_transfer() {
 		<div class="ff-section-content">
 			<div class="ff-field" style="padding-top:20px;">
 				<div class="ff-field-hint" style="font-size:13px;color:#3c434a;line-height:1.6;">
-					<?php esc_html_e( 'This writes one file holding your PubExa settings and your Local Ads. Import it on another site and that site ends up configured the same way. The two sites never have to reach each other.', 'pubexa' ); ?>
+					<?php esc_html_e( 'This writes one file holding your PubExa settings and the ads you created under My Ads. Import it on another site and that site ends up configured the same way. The two sites never have to reach each other.', 'pubexa' ); ?>
 				</div>
 			</div>
 			<hr class="ff-divider">

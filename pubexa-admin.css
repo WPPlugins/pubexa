@@ -412,3 +412,23 @@ span.ff-tip.ff-tip-corner{ float:right; margin:2px 2px 0 12px; }
    which this page does not have — hide them so they cannot be clicked. */
 body.pubexa_page_pubexa-transfer .ff-btn-save,
 body.pubexa_page_pubexa-transfer .ff-btn-discard { display: none; }
+
+/* ── My Ads: creation form beside its list ─────────────────────────────────
+   The rest of the admin is capped at 960px, which is right for a single column
+   of settings but far too narrow to stand a form next to a table. Only the
+   My Ads screen opts out of that cap. Below 1240px the two columns stack, so
+   the tables stay readable on a laptop. */
+.ff-body-wide{max-width:1680px;}
+.pubexa-split{display:flex;gap:32px;align-items:flex-start;flex-wrap:wrap;}
+.pubexa-split-form{flex:0 0 620px;max-width:100%;}
+.pubexa-split-list{flex:1 1 520px;min-width:0;}
+.pubexa-split-list h2{margin-top:0;}
+.pubexa-split-list table{width:100%;}
+@media (max-width:1240px){
+    .pubexa-split{display:block;}
+    .pubexa-split-form,.pubexa-split-list{flex:none;width:auto;}
+    .pubexa-split-list{margin-top:30px;}
+}
+
+/* An anchored reload must not tuck the section under the sticky admin bar. */
+#pubexa-banners,#pubexa-cards{scroll-margin-top:60px;}

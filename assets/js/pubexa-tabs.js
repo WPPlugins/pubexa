@@ -8,7 +8,6 @@
     var IS_HYBRID      = !!CFG.is_hybrid;
     var EMBEDDED_LOCAL = ADS.slice();
     var GAP            = parseInt(CFG.gap, 10) || 300;
-    var VH             = parseInt(CFG.vh, 10) || 12;
     var ANIM           = CFG.anim || '';
     var HEADER_OFFSET  = parseInt(CFG.header_offset, 10) || 0;
     var DIR            = CFG.dir || 'ltr';

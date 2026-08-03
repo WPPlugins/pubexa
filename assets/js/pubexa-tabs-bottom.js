@@ -8,7 +8,6 @@
     var IS_HYBRID      = !!CFG.is_hybrid;
     var EMBEDDED_LOCAL = (CFG.embedded_local || []).slice();
     var GAP            = parseInt(CFG.gap, 10) || 300;
-    var VH             = parseInt(CFG.vh, 10) || 12;
     var ANIM           = CFG.anim || 'none';
     var DIR            = CFG.dir || 'ltr';
     var COLORS         = CFG.colors || [];

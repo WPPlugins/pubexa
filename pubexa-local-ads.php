@@ -320,7 +320,8 @@ add_action('admin_enqueue_scripts', function($hook){
 	$page = sanitize_key( wp_unslash( $_GET['page'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only request used only for display routing
 
 	// Cards page behaviour (preview, bulk actions, media picker, OG fetch).
-	if ( $page === 'pubexa-cards' ) {
+	// Both creative managers share the My Ads screen, so both script bundles load.
+	if ( $page === 'pubexa-my-ads' ) {
 		wp_enqueue_script('pubexa-admin-cards', pubexa_asset('js/admin/pubexa-admin-cards.js'), [], PUBEXA_VERSION, true);
 		wp_add_inline_script('pubexa-admin-cards', 'window.PubExaCardsAdmin=' . wp_json_encode([
 			'your_card_title'       => __('Your card title','pubexa'),
@@ -335,10 +336,9 @@ add_action('admin_enqueue_scripts', function($hook){
 			'loaded'                => __('Loaded — review and save.','pubexa'),
 			'net_error'             => __('Network error.','pubexa'),
 		]) . ';', 'before');
-		return;
 	}
 
-	if ( $page !== 'pubexa-local-ads' ) return;
+	if ( $page !== 'pubexa-my-ads' ) return;
 
 	// Local Ads page behaviour (tab preview, type toggle, media picker, bulk actions).
 	wp_enqueue_script('pubexa-admin-local-ads', pubexa_asset('js/admin/pubexa-admin-local-ads.js'), [], PUBEXA_VERSION, true);
@@ -491,8 +491,11 @@ function pubexa_local_ads_page() {
 
 	// ── טופס יצירה/עריכה ──
 	?>
-	<h2 style="margin-top:0;"><?php echo $edit_ad ? esc_html__('Edit Ad','pubexa') : esc_html__('Create New Ad','pubexa'); ?></h2>
-	<form method="post" style="background:#fff;border:1px solid #ddd;padding:20px;border-radius:6px;max-width:600px;margin-bottom:30px;">
+	<div class="pubexa-split" id="pubexa-banners">
+	<div class="pubexa-split-form">
+	<h2 style="margin-top:0;"><?php echo $edit_ad ? esc_html__('Edit tab banner','pubexa') : esc_html__('Create a new tab banner','pubexa'); ?></h2>
+	<p class="description" style="max-width:600px;margin:0 0 14px;"><?php esc_html_e('Tab banners are the mobile format: a single image, 320x100, with the text already baked into it. Cards are separate and are managed further down this page.','pubexa'); ?></p>
+	<form method="post" action="<?php echo esc_url(admin_url('admin.php?page=pubexa-my-ads').'#pubexa-banners'); ?>" style="background:#fff;border:1px solid #ddd;padding:20px;border-radius:6px;max-width:600px;margin-bottom:30px;">
 		<?php wp_nonce_field('pubexa_local_ads'); ?>
 		<input type="hidden" name="ad_id" value="<?php echo $edit_ad ? esc_attr($edit_ad['id']) : 0; ?>" />
 
@@ -543,7 +546,7 @@ function pubexa_local_ads_page() {
 						<div id="la_pv_title" style="font-family:-apple-system,Arial,sans-serif;font-size:22px;font-weight:700;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2;"></div>
 						<div id="la_pv_desc" style="font-family:-apple-system,Arial,sans-serif;font-size:16px;color:rgba(0,0,0,.72);white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3;margin-top:3px;"></div>
 					</div>
-					<p class="description"><?php esc_html_e('How the text appears on a phone tab. Anything past two lines is trimmed there (it still shows in full inside post-cards).','pubexa'); ?></p>
+					<p class="description"><?php esc_html_e('How the text appears on a phone tab. Anything past two lines is trimmed there; a card shows it in full.','pubexa'); ?></p>
 				</td>
 			</tr>
 			<tr>
@@ -581,17 +584,18 @@ function pubexa_local_ads_page() {
 				<?php echo $edit_ad ? esc_html__('Update Ad','pubexa') : esc_html__('Create Ad','pubexa'); ?>
 			</button>
 			<?php if ($edit_ad): ?>
-			<a href="<?php echo esc_url(admin_url('admin.php?page=pubexa-local-ads')); ?>" class="button" style="margin-right:8px;"><?php esc_html_e('Cancel','pubexa'); ?></a>
+			<a href="<?php echo esc_url(admin_url('admin.php?page=pubexa-my-ads').'#pubexa-banners'); ?>" class="button" style="margin-right:8px;"><?php esc_html_e('Cancel','pubexa'); ?></a>
 			<?php endif; ?>
 		</p>
 	</form>
 
-	<!-- ── רשימת מודעות ── -->
-	<h2><?php esc_html_e('Your Local Ads','pubexa'); ?></h2>
+	</div>
+	<div class="pubexa-split-list">
+	<h2 style="margin-top:0;"><?php esc_html_e('Your tab banners','pubexa'); ?></h2>
 	<?php if ( empty($ads) ) : ?>
 		<p style="color:#888;"><?php esc_html_e('No local ads yet. Create your first ad above.','pubexa'); ?></p>
 	<?php else : ?>
-	<form method="post" id="lb_bulk_form">
+	<form method="post" id="lb_bulk_form" action="<?php echo esc_url(admin_url('admin.php?page=pubexa-my-ads').'#pubexa-banners'); ?>">
 	<?php wp_nonce_field('pubexa_local_ads'); ?>
 	<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
 		<select name="bulk_action">
@@ -620,8 +624,8 @@ function pubexa_local_ads_page() {
 			$stats_table = pubexa_stats_table();
 			$imps   = (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM %i WHERE ad_id=%d AND event='impression'", $stats_table, $ad['id']));
 			$clicks = (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM %i WHERE ad_id=%d AND event='click'",      $stats_table, $ad['id']));
-			$edit_url   = admin_url('admin.php?page=pubexa-local-ads&edit_ad='.$ad['id']);
-			$delete_url = wp_nonce_url(admin_url('admin.php?page=pubexa-local-ads&delete_ad='.$ad['id']), 'pubexa_delete_'.$ad['id']);
+			$edit_url   = admin_url('admin.php?page=pubexa-my-ads&edit_ad='.$ad['id'].'#pubexa-banners');
+			$delete_url = wp_nonce_url(admin_url('admin.php?page=pubexa-my-ads&delete_ad='.$ad['id'].'#pubexa-banners'), 'pubexa_delete_'.$ad['id']);
 		?>
 		<tr data-id="<?php echo (int)$ad['id']; ?>" style="cursor:move;">
 			<td><input type="checkbox" class="lb_bulk_cb" name="bulk_ids[]" value="<?php echo (int)$ad['id']; ?>" /></td>
@@ -653,6 +657,8 @@ function pubexa_local_ads_page() {
 	</table>
 	</form>
 	<?php endif; ?>
+	</div>
+	</div>
 	<?php
 }
 
@@ -712,7 +718,7 @@ function pubexa_local_analytics_page() {
 	", $ts, $selected_ym ), ARRAY_A );
 
 	?>
-	<h2 style="margin-top:0;"><?php esc_html_e('Local Ads Analytics','pubexa'); ?></h2>
+	<h2 style="margin-top:0;"><?php esc_html_e('How your own ads are doing','pubexa'); ?></h2>
 
 	<!-- dropdown חודש -->
 	<div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;">
@@ -721,7 +727,7 @@ function pubexa_local_analytics_page() {
 		<?php for ( $i = 0; $i < 13; $i++ ) :
 			$ym    = gmdate( 'Y-m', strtotime( "-{$i} months" ) );
 			$label = gmdate( 'F Y', strtotime( "-{$i} months" ) );
-			$url   = admin_url( 'admin.php?page=pubexa-analytics&ym=' . urlencode($ym) );
+			$url   = admin_url( 'admin.php?page=pubexa-reports&ym=' . urlencode($ym) );
 			$dot   = in_array( $ym, $months ?: [], true ) ? ' ●' : ' (no data)';
 		?>
 		<option value="<?php echo esc_url($url); ?>" <?php selected( $selected_ym, $ym ); ?>>
@@ -890,15 +896,6 @@ function pubexa_cards_page() {
 		}
 	}
 
-	// Save card display settings
-	if ( isset($_POST['pubexa_card_settings']) && check_admin_referer('pubexa_cards') ) {
-		$mode = sanitize_key( wp_unslash( $_POST['cards_mode'] ?? '' ) ); if ( ! in_array( $mode, ['external','internal','hybrid','off'], true ) ) $mode = 'hybrid';
-		update_option('pubexa_cards_mode', $mode);
-		update_option('pubexa_cards_hide_home', isset($_POST['cards_hide_home']) ? 1 : 0);
-		update_option('pubexa_cards_hide_urls', sanitize_textarea_field(wp_unslash($_POST['cards_hide_urls'] ?? '')));
-		$msg = '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Display settings saved.','pubexa').'</p></div>';
-	}
-
 	// Edit target
 	$edit = null;
 	if ( isset($_GET['edit_card']) ) {
@@ -909,43 +906,14 @@ function pubexa_cards_page() {
 
 	echo wp_kses_post($msg);
 
-	$cur_mode  = function_exists('pubexa_cards_mode') ? pubexa_cards_mode() : get_option('pubexa_cards_mode','hybrid');
-	$hide_home = (int) get_option('pubexa_cards_hide_home', 0);
-	$hide_urls = (string) get_option('pubexa_cards_hide_urls', '');
 	?>
-	<h2 style="margin-top:0;"><?php esc_html_e('Card display','pubexa'); ?></h2>
-	<form method="post" style="background:#fff;border:1px solid #ddd;padding:20px;border-radius:8px;max-width:660px;margin-bottom:30px;">
-		<?php wp_nonce_field('pubexa_cards'); ?>
-		<table class="form-table" role="presentation">
-			<tr>
-				<th><?php esc_html_e('What shows in the row & column','pubexa'); ?></th>
-				<td>
-					<?php $modes = [
-						'external' => __('PubExa network ads only','pubexa'),
-						'internal' => __('My own cards only','pubexa'),
-						'hybrid'   => __('Both, mixed (recommended)','pubexa'),
-						'off'      => __('Off — hide the row & column','pubexa'),
-					]; foreach ($modes as $val=>$label): ?>
-						<label style="display:block;margin:5px 0;"><input type="radio" name="cards_mode" value="<?php echo esc_attr($val); ?>" <?php checked($cur_mode,$val); ?>/> <?php echo esc_html($label); ?></label>
-					<?php endforeach; ?>
-				</td>
-			</tr>
-			<tr>
-				<th style="vertical-align:top;padding-top:10px;"><?php esc_html_e('Where to hide them','pubexa'); ?></th>
-				<td>
-					<label style="display:block;margin-bottom:10px;"><input type="checkbox" name="cards_hide_home" value="1" <?php checked($hide_home,1); ?>/> <?php esc_html_e('Hide on the home page','pubexa'); ?></label>
-					<textarea name="cards_hide_urls" rows="4" class="large-text" dir="ltr" style="max-width:520px;" placeholder="https://example.com/contact&#10;/about"><?php echo esc_textarea($hide_urls); ?></textarea>
-					<p class="description"><?php esc_html_e('Hide the row & column on specific pages — one URL or path per line. A page is hidden if its address contains any line above.','pubexa'); ?></p>
-				</td>
-			</tr>
-		</table>
-		<p><button type="submit" name="pubexa_card_settings" value="1" class="button button-primary"><?php esc_html_e('Save display settings','pubexa'); ?></button></p>
-	</form>
-
+	<hr style="margin:34px 0 26px;border:0;border-top:1px solid #dcdcde;">
+	<div class="pubexa-split" id="pubexa-cards">
+	<div class="pubexa-split-form">
 	<h2 style="margin-top:0;"><?php echo $edit ? esc_html__('Edit card','pubexa') : esc_html__('Add a card','pubexa'); ?></h2>
 	<p class="description" style="max-width:660px;margin-bottom:14px;"><?php esc_html_e('These are your own cards. They appear inside the post row and the sidebar column, blended with PubExa network ads. Each card is an image with a title, a short line of text and a link — perfect for promoting your own articles or your affiliate links.','pubexa'); ?></p>
 
-	<form method="post" style="background:#fff;border:1px solid #ddd;padding:20px;border-radius:8px;max-width:660px;margin-bottom:30px;">
+	<form method="post" action="<?php echo esc_url(admin_url('admin.php?page=pubexa-my-ads').'#pubexa-cards'); ?>" style="background:#fff;border:1px solid #ddd;padding:20px;border-radius:8px;max-width:660px;margin-bottom:30px;">
 		<?php wp_nonce_field('pubexa_cards'); ?>
 		<input type="hidden" name="card_id" value="<?php echo $edit ? esc_attr($edit['id']) : 0; ?>" />
 		<div style="background:#f6f9ff;border:1px solid #d3e0f5;border-radius:8px;padding:14px 16px;margin-bottom:18px;">
@@ -1011,15 +979,17 @@ function pubexa_cards_page() {
 		</table>
 		<p>
 			<button type="submit" name="pubexa_card_save" value="1" class="button button-primary"><?php echo $edit ? esc_html__('Save card','pubexa') : esc_html__('Add card','pubexa'); ?></button>
-			<?php if($edit): ?><a href="<?php echo esc_url(admin_url('admin.php?page=pubexa-cards')); ?>" class="button"><?php esc_html_e('Cancel','pubexa'); ?></a><?php endif; ?>
+			<?php if($edit): ?><a href="<?php echo esc_url(admin_url('admin.php?page=pubexa-my-ads').'#pubexa-cards'); ?>" class="button"><?php esc_html_e('Cancel','pubexa'); ?></a><?php endif; ?>
 		</p>
 	</form>
 
-	<h2><?php esc_html_e('Your cards','pubexa'); ?></h2>
+	</div>
+	<div class="pubexa-split-list">
+	<h2 style="margin-top:0;"><?php esc_html_e('Your cards','pubexa'); ?></h2>
 	<?php if ( empty($cards) ): ?>
 		<p class="description"><?php esc_html_e('No cards yet. Add one above and it will start appearing in your post row and sidebar column.','pubexa'); ?></p>
 	<?php else: ?>
-		<form method="post" id="pc_bulk_form">
+		<form method="post" id="pc_bulk_form" action="<?php echo esc_url(admin_url('admin.php?page=pubexa-my-ads').'#pubexa-cards'); ?>">
 		<?php wp_nonce_field('pubexa_cards'); ?>
 		<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
 			<label style="font-size:13px;"><input type="checkbox" id="pc_select_all" /> <?php esc_html_e('Select all','pubexa'); ?></label>
@@ -1035,8 +1005,8 @@ function pubexa_cards_page() {
 		<?php foreach ($cards as $c):
 			$imps   = (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM %i WHERE ad_id=%d AND event='impression'", $stats, $c['id']));
 			$clicks = (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM %i WHERE ad_id=%d AND event='click'", $stats, $c['id']));
-			$del    = wp_nonce_url(admin_url('admin.php?page=pubexa-cards&delete_card='.$c['id']), 'pubexa_delcard_'.$c['id']);
-			$edt    = admin_url('admin.php?page=pubexa-cards&edit_card='.$c['id']);
+			$del    = wp_nonce_url(admin_url('admin.php?page=pubexa-my-ads&delete_card='.$c['id'].'#pubexa-cards'), 'pubexa_delcard_'.$c['id']);
+			$edt    = admin_url('admin.php?page=pubexa-my-ads&edit_card='.$c['id'].'#pubexa-cards');
 			$paused = ($c['status'] === 'paused');
 		?>
 			<div style="width:260px;border:1px solid #e2e4e7;border-radius:12px;overflow:hidden;background:#fff;<?php echo $paused?'opacity:.6;':''; ?>">
@@ -1059,6 +1029,8 @@ function pubexa_cards_page() {
 		</div>
 		</form>
 	<?php endif; ?>
+	</div>
+	</div>
 	<?php
 }
 

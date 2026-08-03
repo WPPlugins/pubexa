@@ -4,7 +4,7 @@ Tags: adsense alternative, ad manager, ads, monetization, ad network
 Requires at least: 6.2
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.6.6
+Stable tag: 1.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,26 +24,26 @@ Activate the plugin, then open your own site on a phone. You will see the ad tab
 
 = Your own ads, no account required =
 
-Open **Local Ads** and create as many ads as you like:
+Open **My Ads** and create as many as you like. There are two kinds, and they are different on purpose:
 
-* **Text ads** — a headline (up to 30 characters), a description (up to 160 characters), and your link.
-* **Image ads** — a 320x100 banner, or 640x200 for a sharper result on modern phones.
+* **Tab banners** — the mobile format. Either a text ad (a headline up to 30 characters, a description up to 160, and your link) or a single 320x100 image, or 640x200 for a sharper result on modern phones.
+* **Cards** — a picture with a separate title and description, shown in rows inside your content and in sidebars.
 
-Drag ads up and down to change the order they appear in, set any of them active or paused, and preview each one before it goes live.
+Drag them up and down to change the order they appear in, set any of them active or paused, and preview each one before it goes live.
 
 These are your ads, so they can be anything you want promoted: your own best article, a product you sell, an affiliate offer including Amazon links, another site of yours, or a friend's site. An ad manager and a monetization tool in the same screen.
 
 = Choose what runs on your site =
 
-One setting decides where ads come from, and you can change it at any time:
+The tabs and the cards are separate units with separate settings, so a decision about one never quietly changes the other. Each has its own source:
 
-* **Local only** — nothing but the ads you created yourself.
-* **Remote only** — ads from the PubExa network, which you are paid for.
-* **Hybrid** — your own ads first, then the network fills whatever is left.
-* **Preview Mode** — demo ads, for testing the look without showing anything real.
-* **Off** — no mobile ads at all.
+* **Mine only** — nothing but the ads you created yourself. No account needed.
+* **Network only** — ads from the PubExa network, which you are paid for.
+* **Mixed** — alternating: one of yours, then one from the network, then yours again.
+* **Off** — that unit does not appear anywhere, automatically or by shortcode.
+* The tabs additionally offer **Preview Mode** — demo ads, for judging the look before anything real runs.
 
-You can also exclude ads entirely from the home page, from posts, from pages, from archives, or from any list of URLs — so nothing appears where you don't want it.
+Each unit also has its own list of where not to appear: the home page, posts, pages, archives, or any list of addresses. And any single post or page can opt out of either unit from the editor sidebar.
 
 = Mobile-first ad tabs =
 
@@ -57,22 +57,21 @@ You control how it behaves:
 * the animation: none, slide down from the top, slide in from the left or the right, diagonally in from either top corner, or rising up from below on either side
 * and, if you want a more aggressive setup, a second set of ads at the bottom of the screen as well
 
-= Desktop ads =
+= Cards inside your content =
 
-On desktop, decide whether ads are inserted into your content automatically, placed by shortcode, or both.
+Cards are rows of picture-and-text units that sit inside an article. You can let the plugin place them for you, paste them exactly where you want, or both at once.
 
-Automatic insertion can place ads before the content, after the second paragraph, and between the end of the content and the footer — any combination you like. A practical pattern for an established site: let automatic insertion handle your older posts, so you never have to reopen and redesign them, and use the shortcode on new pages where you want exact control.
+Automatic placement offers four positions, each with its own number of cards: before the article, after the second paragraph, at the end of the article (directly under your last paragraph, above the comments), and before the footer (at the very bottom of the page, below everything). A practical pattern for an established site: let automatic placement handle your older posts, so you never have to reopen and redesign them, and use the shortcode on new pages where you want exact control.
 
-Wherever a desktop unit appears, you choose how many ads it shows — up to 12 — and they size themselves to the width of your content or your page.
-
-Desktop ads carry the same mixture as mobile: your own articles, your own products, affiliate offers, or network ads — and in Hybrid mode, your own ads with paid network ads filling the gaps between them.
+Wherever a row appears, you choose how many cards it shows — up to 12 — and it sizes itself to the width of your content or your page.
 
 = Where ads can appear =
 
 * Scroll-in ad tabs at the top of the screen, and optionally a second set at the bottom
-* A desktop ad unit inside your content
-* A leaderboard banner (970x90)
-* A row of cards, or a column of cards, before the footer
+* Rows of cards inside your content, at up to four positions
+* A column of cards in a sidebar
+* A single card anywhere you want one
+* A leaderboard banner, 970x90, on desktop screens
 * Anywhere you like, using a shortcode — including sidebars and widget areas
 * Anywhere you like, using an Elementor widget
 
@@ -80,12 +79,12 @@ Desktop ads carry the same mixture as mobile: your own articles, your own produc
 
 Paste these anywhere, including sidebars, widgets and page builders:
 
-* `[pubexa_ad]` — a single ad unit
 * `[pubexa_row]` — a row of cards
-* `[pubexa_column]` — a column of cards
-* `[pubexa_leader]` — a leaderboard banner
+* `[pubexa_column]` — the same cards stacked vertically, for a sidebar
+* `[pubexa_ad]` — a single card
+* `[pubexa_leader]` — a leaderboard banner, 970x90, hidden on narrow screens
 
-Each accepts options, so you can set the width, the card shadow and how many cards to show without writing any CSS.
+A shortcode you paste yourself is never overridden by a setting: pasting one is how you decide a unit belongs there. Each accepts options, so you can set the width, the card shadow and how many cards to show without writing any CSS.
 
 = Elementor =
 
@@ -93,15 +92,15 @@ Three native Elementor widgets — Ad, Column and Leaderboard — drag straight 
 
 = See what your ads are doing =
 
-The **Analytics** screen reports impressions, clicks, CTR and dismisses for every one of your own ads, month by month. You can see which of your ads people actually respond to, and which one is quietly wasting the space.
+The **Reports** screen shows impressions, clicks, CTR and dismisses for every one of your own ads, month by month. You can see which of your ads people actually respond to, and which one is quietly wasting the space.
 
 = Run more than one site? =
 
-The **Transfer** screen exports everything you configured on one site — settings and local ads together — to a single file. Import it on the next site and you are done. Nothing has to be set up twice.
+The **Transfer** screen exports everything you configured on one site — settings and your own ads together — to a single file. Import it on the next site and you are done. Nothing has to be set up twice.
 
 = Optional: earn with the PubExa network =
 
-When you are ready to monetize, create a free publisher account, add your Site ID under General, and set your ad source to Remote or Hybrid. Network ads use the placements you already set up — the tabs, the desktop unit, the leaderboard, the cards — matched to the topic of each page, and you earn a revenue share on every click.
+When you are ready to monetize, create a free publisher account, add your Site ID under General, and set the tabs or the cards to Network or Mixed. Network ads use the placements you already set up — the tabs, the card rows, the leaderboard — matched to the topic of each page, and you earn a revenue share on every click.
 
 You stay in control of what runs on your site: block ads by keyword, by topic, or by whole verticals such as gambling, alcohol or politics, and they will never be served to your readers.
 
@@ -125,157 +124,82 @@ That is the whole idea: better use of the little space a phone has, rather than 
 1. In your WordPress dashboard go to **Plugins → Add New**, search for **PubExa**, and click Install, then Activate. (Or upload the plugin folder to `/wp-content/plugins/` and activate it from the Plugins screen.)
 2. A **PubExa** menu appears in the dashboard sidebar.
 3. Open your own site on a phone. Ads are already running in Preview Mode, so you can see the format immediately — nothing real is shown to your readers yet.
-4. Go to **PubExa → Local Ads** and create your first ad.
-5. Go to **PubExa → Mobile** and set the ad source to **Local only** to start showing it.
+4. Go to **PubExa → My Ads** and create your first ad.
+5. Go to **PubExa → Tabs** and set the source to **Local only** to start showing it.
 
-No account and no ad code are needed for any of that. If you later want to earn from the PubExa network, add your Site ID under **General** and change the ad source to **Remote** or **Hybrid**.
+No account and no ad code are needed for any of that. If you later want to earn from the PubExa network, add your Site ID under **General** and set the source to **Remote only** or **Mixed**.
 
-= The eight screens =
+= The six screens =
 
-The PubExa menu has eight screens: General, Mobile, Local Ads, Desktop, Post row, Cards, Analytics and Transfer. Each is described below with every option and what changing it actually does.
+The PubExa menu has six screens: General, Tabs, Cards, My Ads, Reports and Transfer. The first three hold settings, My Ads holds the ads you create, and the last two are reporting and moving between sites. Each is described below with every option and what changing it actually does.
 
 = General =
 
 Connection and consent.
 
-**Site ID** — the identifier of your site in the PubExa network. Leave it empty and the plugin still works completely, using only the ads you create yourself. Fill it in and network ads become available, along with your earnings. You get it when you create a free publisher account.
+* **Site ID** — the identifier of your site on the PubExa network. Leave it empty and the plugin still works with your own ads; fill it in and network ads become available.
+* **Cookie banner** — off, or shown before ads run, or shown alongside them. This decides whether a visitor sees a consent notice and whether ads wait for it.
+* **Banner text** — the wording of that notice.
+* **Privacy policy link** and **Cookie notice link** — where the notice points. Both default to the PubExa documents and can be changed to your own.
 
-**Cookie mode** — three choices:
+= Tabs =
 
-* *Off* — the plugin shows no consent notice of its own. Use this if you do not need one, or if you handle consent elsewhere.
-* *On* — PubExa shows its own small consent notice, and ads respect the visitor's answer.
-* *I have my own* — you already run a consent plugin; PubExa stays out of the way and follows it.
+The mobile scroll-in format, and nothing else. Nothing on this screen affects the cards.
 
-**Notice text** — the wording of that notice, if you use PubExa's own. The default reads "This site uses cookies for advertising and measurement."
-
-**Privacy policy URL** and **Cookie notice URL** — the two links shown in the notice. Point them at your own pages rather than the defaults.
-
-= Mobile =
-
-Everything about the scroll-in ad tabs.
-
-**Ad source** — the single most important setting on this screen. It decides where mobile ads come from:
-
-* *Local only* — nothing but the ads you created in Local Ads.
-* *Remote only* — ads from the PubExa network. Requires a Site ID.
-* *Hybrid* — your own ads are shown first, and the network fills whatever is left over.
-* *Preview Mode* — demo ads, so you can test the animation and colours without showing anything real. This is the default on a fresh install.
-* *Off* — no mobile ads at all.
-
-**Hide on the home page** — when enabled, mobile ads never appear on your front page, only on individual posts and pages.
-
-**Distance from the top** — how far below the top of the screen the tab sits, in pixels. Raise it if your theme has a fixed header that the tab would otherwise sit underneath. Default 0.
-
-**Scroll gap** — how far the reader must scroll between one ad and the next, in pixels. Accepts 100 to 2000; the default is 300. A larger number means fewer ads over the same article, and a gentler experience; a smaller number means more.
-
-**Tab height** — the height of the tab as a percentage of the screen, from 6 to 25. The default is 15. This is the main lever on how prominent the format is.
-
-**Background opacity** — how solid the tab is, from 20 to 100 percent. The default is 88, which leaves the page faintly visible behind it.
-
-**Animation** — how the tab enters the screen: none, slide down from the top, slide in from the left, slide in from the right, diagonally from the top-left, diagonally from the top-right, or rising from below on the left or the right. Motion is what makes the format noticed, so this is worth trying more than one.
-
-**Tab pastel colours** — five soft background colours that cycle through your text ads, one after another, so consecutive ads do not look identical.
-
-**Bottom ads** — an optional second set of tabs at the bottom of the screen, with its own animation setting. This roughly doubles the number of ads a reader sees, so treat it as the aggressive option rather than the default.
-
-= Local Ads =
-
-Your own ads. No account required, and they work whether or not you ever join the network.
-
-**Text ad** — a headline of up to 30 characters, a description of up to 160 characters, and the link the reader is sent to.
-
-**Image ad** — a 320x100 banner. Upload 640x200 instead and it stays sharp on modern high-resolution phones.
-
-**Reordering** — drag ads up and down to change the order they appear in.
-
-**Active / Paused** — turn any ad off without deleting it.
-
-**Preview** — see exactly how an ad will look before it goes live.
-
-There is no limit on what you advertise here: your own best article, a product you sell, an affiliate offer including Amazon links, another site of your own, or a friend's site.
-
-= Desktop =
-
-A single ad unit inside your content, on desktop screens only. This is separate from the Post row.
-
-**Placement** — four choices:
-
-* *Off* — no desktop ads.
-* *Shortcode only* — desktop ads appear only where you place `[pubexa_ad]` yourself.
-* *Automatic insertion* — the plugin places them for you, at the positions you tick below.
-* *Shortcode and automatic insertion* — both are active.
-
-**Automatic positions** — tick any combination of: before the content, after the second paragraph, and after the content. Each position has its own count, from 1 to 12, controlling how many ads appear there. Ads size themselves to the width of your content.
-
-A practical pattern for an established site: use automatic insertion so your older posts get ads without you reopening them, and use the shortcode on new pages where you want exact control.
-
-**Prefer shortcode** — when a page already contains a shortcode, skip automatic insertion on that page, so the two never double up.
-
-**Skip the home page / posts / pages / archives** — exclude whole page types from automatic insertion.
-
-**Excluded URLs** — a list of specific addresses where desktop ads should never appear.
-
-= Post row =
-
-A row of cards before the footer — the "you might also like" strip familiar from large publisher sites.
-
-**Enable** — turns the row on.
-
-**Placement** — either *shortcode only*, so it appears where you place `[pubexa_row]`, or *automatically before the footer* on every post.
-
-**Number of cards** — 1 to 12. The default is 3. Cards reflow to fit, so a wide screen shows them side by side and a narrow one stacks them.
-
-**Row width** — 0 means the row fills whatever container it is in, which is usually what you want. Any value from 200 to 3000 caps it at that width in pixels instead.
-
-**Card shadow** — none, soft, medium or strong, so the cards sit against your design the way you want.
+* **Source** — Remote only, Local only, Mixed, Preview Mode, or Off. Off is how you switch the tabs off; there is no separate switch.
+* **Where to show** — not on the home page, not on posts, not on pages, not on archives, plus a list of addresses to skip. These rules apply to the tabs only.
+* **Header height offset** — pushes the tab below a fixed header. Leave it at 0 if your theme has none.
+* **Scroll distance between tabs** — how far the reader scrolls before the next ad arrives. Larger is calmer.
+* **Background opacity** — how solid the tab looks over the page behind it.
+* **Tab colours** — five pastel shades that cycle through your text ads.
+* **Animation, top of screen** and **Animation, bottom of screen** — how each tab enters. Setting either to None turns off that set of tabs.
 
 = Cards =
 
-Controls what fills those cards.
+Every card unit on the site: the automatic rows, the sidebar column, the single card, and the shortcodes.
 
-**Mode** — *internal* uses only your own promo cards, *external* uses only network ads, and *hybrid* mixes them: your own content first, network ads filling the rest. Hybrid is the default, and it is the reason the strip can promote your own articles and earn at the same time.
+* **Source** — Mixed, Network only, My ads only, or Off. Off means no cards anywhere: not automatic, not by shortcode.
+* **Place cards automatically** — turns automatic placement on or off. It has no effect on shortcodes or Elementor widgets, which always work.
+* **Positions** — before the article, after the second paragraph, at the end of the article, and before the footer. Each has its own number of cards, up to 12.
+* **If the page already contains a card shortcode, skip the automatic ones** — prevents doubling up on pages where you placed cards by hand.
+* **Maximum width** — in pixels, or 0 to fill whatever container the row sits in.
+* **Card shadow** — none, soft, medium or strong.
+* **Where to show** — the same four page-type rules and address list as the Tabs screen, but for the cards.
+* **Shortcodes** — the four shortcodes with a copy button and a line explaining each.
 
-**Hide on the home page** — keep the card row off your front page.
+= My Ads =
 
-**Hidden URLs** — specific addresses where the card row should never appear.
+The ads you create yourself, in two sections.
 
-= Analytics =
+* **Tab banners** — the mobile format: a text ad, or a single 320x100 image with the text already part of the picture. A live preview shows how the text will break on a phone.
+* **Cards** — a picture with a separate title and description.
 
-Impressions, clicks, CTR and dismisses for each of your own ads, broken down by month. Dismisses are worth watching as closely as clicks: an ad that many readers actively close is costing you goodwill, whatever its click rate looks like.
+Both sections let you drag ads into the order you want, pause and resume them, edit or delete them, and act on several at once. Impressions and clicks appear next to each ad.
 
-Network earnings are reported in your PubExa publisher account rather than here.
+= Reports =
+
+Impressions, clicks, CTR and dismisses for every one of your own ads, month by month, with a monthly total at the top. Network earnings are reported in your publisher account, not here.
 
 = Transfer =
 
-Export everything you configured on one site — settings and local ads together — into a single file, then import it on another site. Useful if you run several sites and do not want to repeat the setup. Your Site ID is never included in the export, so each site keeps its own identity and its own earnings.
+Writes one file holding your settings and your own ads. Import it on another site and that site ends up configured the same way. The two sites never have to reach each other, and the images of image ads can travel inside the file. On import you choose whether to keep the ads already on the target site or replace them.
 
-= Shortcodes =
+= Per-page opt-outs =
 
-Paste these anywhere, including sidebars, widget areas and page builders:
-
-* `[pubexa_ad]` — a single ad unit
-* `[pubexa_row]` — a row of cards
-* `[pubexa_column]` — a column of cards
-* `[pubexa_leader]` — a leaderboard banner (970x90)
-
-All of them accept options. For example `[pubexa_row count="4" width="900" shadow="soft"]` shows four cards, capped at 900 pixels wide, with a soft shadow. Use `width="full"` to fill the container.
-
-= Elementor =
-
-Three native widgets — Ad, Column and Leaderboard — appear in the Elementor panel and drag straight onto the canvas. In a page builder the container decides the width, so those widgets fill their container rather than following the site-wide row width. Card shadow and corner radius are set from Elementor's own Style tab.
-
+Any post or page can hide the tabs, the cards, or both, from a small PubExa box in the editor sidebar. If you use Elementor, the same two switches also appear in Elementor's Page Settings.
 
 == Screenshots ==
 
-1. Animated: the ad tab sliding in beside the article as the reader scrolls, then sliding away again.
-2. The card row before the footer on a live article — your own promo cards and network ads sharing one clean strip.
-3. Local Ads: create text ads, image banners and promo cards, reorder them by dragging, and see impressions and clicks per ad.
-4. Ad source: use only your own ads, only network ads, both, demo ads for testing, or none at all.
-5. Mobile: how far the tab sits from the top, how much scrolling separates one ad from the next, opacity, and the pastel colours that cycle through your text ads.
-6. Nine animation styles for how the tab enters the screen.
-7. Desktop: place ads with a shortcode, insert them automatically before the content or after the second paragraph, or both.
-8. Analytics: impressions, clicks, CTR and dismisses for every one of your own ads, month by month.
-9. Transfer: export your settings and local ads to one file and import them on another site.
+1. The ad tab sliding in beside the article as the reader scrolls, then sliding away again.
+2. A card row inside a live article — your own promo cards and network ads sharing one clean strip.
+3. Tabs: choose whether the tabs show your own ads, network ads, both alternating, demo ads or nothing, and which pages they may appear on.
+4. Tabs: how far the tab sits from the top, how much scrolling separates one ad from the next, opacity, the pastel colours that cycle through text ads, and nine ways for the tab to enter the screen.
+5. Cards: where the cards come from, and the four automatic positions, each with its own number of cards.
+6. Cards: width, shadow, and the pages and addresses the cards should skip.
+7. My Ads: create a tab banner, with a live preview of how the text breaks on a phone.
+8. My Ads: your banners in the order they run, with impressions and clicks for each.
+9. Reports: impressions, clicks, CTR and dismisses for every one of your own ads, month by month.
+10. Transfer: export your settings and your own ads to one file and import them on another site.
 
 
 == External services ==
@@ -316,6 +240,18 @@ Publisher Terms: https://info.pubexa.com/publisher-terms-of-service/ — Privacy
 
 
 == Changelog ==
+
+= 1.7.0 =
+* The dashboard is reorganised around what each ad unit is, not which device it appears on. Six screens instead of eight: General, Tabs, Cards, My Ads, Reports and Transfer.
+* The tabs and the cards are now fully independent. Previously the ad source on the mobile screen also silenced the desktop card rows without saying so.
+* Every unit has one place that switches it off, and its own list of pages and addresses to skip.
+* Shortcodes and Elementor widgets are no longer affected by any placement setting. Pasting one is how you decide a unit belongs there.
+* The card row before the footer became the fourth automatic position, alongside before the article, after the second paragraph and at the end of the article. Each position has its own number of cards.
+* The two per-page opt-out switches now appear in the standard editor sidebar, not only in Elementor.
+* Your existing settings are converted automatically on update. Nothing that was hidden before becomes visible.
+* Removed a tab height setting that had no effect: the tab is a fixed 100 pixels, matching the banner format.
+* Corrected a description that said mixed mode showed your own ads first — it alternates, one of yours then one from the network.
+* Export and import now understand files written by earlier versions.
 
 = 1.6.6 =
 * Listing only — nothing in the plugin changed, and there is nothing for you to do.
