@@ -92,6 +92,12 @@ function pubexa_transfer_handle_export() {
 	exit;
 }
 
+/** The ad columns that travel between sites. The primary key and the counters
+ *  deliberately stay behind: an imported ad starts fresh on the new site. */
+function pubexa_transfer_ad_columns() {
+	return array( 'title', 'ad_text', 'ad_text2', 'url', 'ad_type', 'image_url', 'new_tab', 'nofollow', 'status' );
+}
+
 /** Read every local ad; optionally inline each image as base64 so the file is self-contained. */
 function pubexa_transfer_collect_ads( $with_images ) {
 	global $wpdb;

@@ -4,7 +4,7 @@ Tags: adsense alternative, ad manager, ads, monetization, ad network
 Requires at least: 6.2
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.7.0
+Stable tag: 1.7.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -240,6 +240,9 @@ Publisher Terms: https://info.pubexa.com/publisher-terms-of-service/ — Privacy
 
 
 == Changelog ==
+
+= 1.7.1 =
+* Fixed a fatal error when exporting settings on the Transfer screen. A helper the export depends on was lost while the settings list was being consolidated in 1.7.0, so the export died instead of producing a file. Importing was unaffected.
 
 = 1.7.0 =
 * The dashboard is reorganised around what each ad unit is, not which device it appears on. Six screens instead of eight: General, Tabs, Cards, My Ads, Reports and Transfer.
