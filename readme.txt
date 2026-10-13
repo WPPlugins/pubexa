@@ -4,7 +4,7 @@ Tags: adsense alternative, ad manager, ads, monetization, ad network
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.7.2
+Stable tag: 1.7.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -240,6 +240,12 @@ Publisher Terms: https://info.pubexa.com/publisher-terms-of-service/ — Privacy
 
 
 == Changelog ==
+
+= 1.7.3 =
+* Maintenance release.
+* Your own ads are now held in the object cache on front-end page loads instead of being read from the database on every view. On a site with a persistent object cache the query is skipped entirely between changes. The cache is cleared the moment you save, reorder, pause or delete an ad, so the dashboard and the site never disagree.
+* Internal code-quality pass: every database call on the plugin's own tables now carries a documented reason, so the plugin reports cleanly under WordPress coding-standards checks.
+* The plugin's home link in the WordPress directory now points at the plugin page on pubexa.com rather than the demo site.
 
 = 1.7.2 =
 * Tested with WordPress 7.1. No functional changes.

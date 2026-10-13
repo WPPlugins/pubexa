@@ -373,6 +373,9 @@ function pubexa_transfer_apply_ads( $ads, $mode ) {
 			$count++;
 		}
 	}
+	if ( function_exists( 'pubexa_local_ads_cache_flush' ) ) {
+		pubexa_local_ads_cache_flush();
+	}
 	return $count;
 }
 

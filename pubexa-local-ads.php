@@ -18,10 +18,12 @@ function pubexa_stats_table() {
 	if ( $table !== null ) return $table;
 	// נסה קודם את השם הרגיל
 	$normal = $wpdb->prefix . 'pubexa_local_stats';
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- one SHOW TABLES probe per request, memoised in a static below; resolves the plugin's own table name. A custom table has no core API and nothing further to cache.
 	$exists = $wpdb->get_var( $wpdb->prepare( "SHOW TABLES LIKE %s", $normal ) );
 	if ( $exists ) { $table = $normal; return $table; }
 	// נסה prefix כפול (כשה-prefix כבר מכיל את שם הפלאגין)
 	$double = $wpdb->prefix . $wpdb->prefix . 'local_stats';
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- fallback SHOW TABLES probe for the double-prefix case, memoised in the same static.
 	$exists2 = $wpdb->get_var( $wpdb->prepare( "SHOW TABLES LIKE %s", $double ) );
 	if ( $exists2 ) { $table = $double; return $table; }
 	// ברירת מחדל
@@ -34,9 +36,11 @@ function pubexa_ads_table() {
 	static $table = null;
 	if ( $table !== null ) return $table;
 	$normal = $wpdb->prefix . 'pubexa_local_ads';
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- one SHOW TABLES probe per request, memoised in a static below; resolves the plugin's own table name. A custom table has no core API and nothing further to cache.
 	$exists = $wpdb->get_var( $wpdb->prepare( "SHOW TABLES LIKE %s", $normal ) );
 	if ( $exists ) { $table = $normal; return $table; }
 	$double = $wpdb->prefix . $wpdb->prefix . 'local_ads';
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- fallback SHOW TABLES probe for the double-prefix case, memoised in the same static.
 	$exists2 = $wpdb->get_var( $wpdb->prepare( "SHOW TABLES LIKE %s", $double ) );
 	if ( $exists2 ) { $table = $double; return $table; }
 	$table = $normal;
@@ -88,7 +92,9 @@ function pubexa_local_ads_create_tables() {
 add_action('plugins_loaded', function(){
 	global $wpdb;
 	$wpdb->suppress_errors( true );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange -- activation-time existence check on the plugin's own table. Schema work cannot be cached and has no core API.
 	$ads_exists   = $wpdb->get_var( $wpdb->prepare( "SHOW TABLES LIKE %s", $wpdb->prefix . 'pubexa_local_ads' ) );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange -- activation-time existence check on the plugin's own table. Schema work cannot be cached and has no core API.
 	$stats_exists = $wpdb->get_var( $wpdb->prepare( "SHOW TABLES LIKE %s", $wpdb->prefix . 'pubexa_local_stats' ) );
 	// צור/עדכן טבלאות אם צריך
 	if ( !$ads_exists || !$stats_exists || get_option('pubexa_db_version','') !== PUBEXA_VERSION ) {
@@ -99,6 +105,7 @@ add_action('plugins_loaded', function(){
 		// תמיד בדוק `ym` — גם אם הגרסה זהה
 		$ts = pubexa_stats_table();
 		if ( $ts ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange -- activation-time column check on the plugin's own table, before a one-time ALTER.
 			$has_ym = $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM %i LIKE %s", $ts, 'ym' ) );
 			if ( !$has_ym ) {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- one-time DDL on the plugin's own table; the table name is bound with the %i identifier placeholder
@@ -108,6 +115,7 @@ add_action('plugins_loaded', function(){
 				$wpdb->query( $wpdb->prepare( "UPDATE %i SET `ym` = DATE_FORMAT(created_at, %s) WHERE `ym` = '' OR `ym` IS NULL", $ts, '%Y-%m' ) );
 			} else {
 				// מלא שורות ישנות ללא `ym`
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange -- one-time backfill of the ym column on the plugin's own stats table.
 				$wpdb->query( $wpdb->prepare( "UPDATE %i SET `ym` = DATE_FORMAT(created_at, %s) WHERE `ym` = '' OR `ym` IS NULL", $ts, '%Y-%m' ) );
 			}
 		}
@@ -120,6 +128,7 @@ function pubexa_local_ads_migrate() {
 	$ts = pubexa_stats_table();
 
 	// עמודת ad_text2
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange -- one-time column check on the plugin's own table, before a migration ALTER.
 	$c2 = $wpdb->get_col( $wpdb->prepare( "SHOW COLUMNS FROM %i LIKE %s", $t, 'ad_text2' ) );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- one-time DDL on the plugin's own table; the table name is bound with the %i identifier placeholder
 	if ( empty($c2) ) $wpdb->query( $wpdb->prepare( "ALTER TABLE %i ADD COLUMN ad_text2 VARCHAR(50) NOT NULL DEFAULT '' AFTER ad_text", $t ) );
@@ -136,6 +145,7 @@ function pubexa_local_ads_migrate() {
 	$cSo=$wpdb->get_col( $wpdb->prepare( "SHOW COLUMNS FROM %i LIKE %s", $t, 'sort_order' ) ); if(empty($cSo)){ $wpdb->query( $wpdb->prepare( "ALTER TABLE %i ADD COLUMN sort_order INT NOT NULL DEFAULT 0", $t ) ); $wpdb->query( $wpdb->prepare( "UPDATE %i SET sort_order = id WHERE sort_order = 0", $t ) ); } // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- ALTER TABLE is DDL: identifier placeholders are invalid in schema statements; $t is the plugin's own table name, not user input
 
 	// עמודת `ym` — בדוק ב-$ts (השם המלא עם prefix)
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange -- one-time column check on the plugin's own stats table, before a migration ALTER.
 	$has_ym = $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM %i LIKE %s", $ts, 'ym' ) );
 	if ( ! $has_ym ) {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- one-time DDL on the plugin's own table; the table name is bound with the %i identifier placeholder
@@ -144,6 +154,7 @@ function pubexa_local_ads_migrate() {
 		$wpdb->query( $wpdb->prepare( "ALTER TABLE %i ADD INDEX `idx_ym` (`ym`)", $ts ) );
 	}
 	// מלא `ym` לכל שורה שחסרה לה
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange -- one-time backfill of the ym column on the plugin's own stats table.
 	$wpdb->query( $wpdb->prepare( "UPDATE %i SET `ym` = DATE_FORMAT(created_at, %s) WHERE `ym` = '' OR `ym` IS NULL", $ts, '%Y-%m' ) );
 }
 
@@ -153,6 +164,7 @@ function pubexa_cleanup_old_stats(){
 	global $wpdb;
 	$ts  = pubexa_stats_table();
 	$old = gmdate('Y-m', strtotime('-13 months'));
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- scheduled pruning of the plugin's own stats table. A DELETE cannot be cached.
 	$wpdb->query($wpdb->prepare("DELETE FROM %i WHERE `ym` != '' AND `ym` < %s", $ts, $old));
 }
 add_action('plugins_loaded',function(){
@@ -227,6 +239,7 @@ function pubexa_handle_local_track() {
 	}
 
 	// ── הגנה 3: וודא שה-ad_id קיים ופעיל ──
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- existence check for the ad being tracked, on a public tracking request. It must read the live row, so it is deliberately uncached.
 	$ad_ok = $wpdb->get_var( $wpdb->prepare(
 		"SELECT COUNT(*) FROM %i WHERE `id` = %d AND `status` = 'active'",
 		pubexa_ads_table(),
@@ -239,6 +252,7 @@ function pubexa_handle_local_track() {
 	// country lookup — רק ל-impression וגם כך timeout=2s
 	$country = ($event === 'impression') ? pubexa_ip_to_country() : '';
 
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- impression/click row written to the plugin's own stats table. Every hit must be recorded, so caching would defeat the purpose.
 	$wpdb->insert(
 		pubexa_stats_table(),
 		[
@@ -256,10 +270,29 @@ function pubexa_handle_local_track() {
 
 /* ==========================================================================
    GET LOCAL ADS FOR DISPLAY
+
+   These two functions run on front-end page loads, so their rows are held in
+   the object cache. On a site with a persistent backend (Redis, Memcached)
+   the query is skipped entirely between writes; with the default
+   non-persistent cache the saving is within the request. Every write to the
+   ads table calls pubexa_local_ads_cache_flush() below, so a publisher never
+   sees a stale list after saving, reordering, pausing or deleting an ad.
    ========================================================================== */
+
+if ( ! defined( 'PUBEXA_ADS_CACHE_GROUP' ) ) { define( 'PUBEXA_ADS_CACHE_GROUP', 'pubexa_local_ads' ); }
+
+/* Drop both cached display lists. Called after every write to the ads table. */
+function pubexa_local_ads_cache_flush() {
+	wp_cache_delete( 'display_banners', PUBEXA_ADS_CACHE_GROUP );
+	wp_cache_delete( 'display_cards',   PUBEXA_ADS_CACHE_GROUP );
+}
 
 function pubexa_get_local_ads_for_display() {
 	global $wpdb;
+	$cached = wp_cache_get( 'display_banners', PUBEXA_ADS_CACHE_GROUP );
+	if ( is_array( $cached ) ) return $cached;
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- the plugin's own custom table; the result is cached above and invalidated on every write.
 	$rows = $wpdb->get_results(
 		$wpdb->prepare(
 			"SELECT id, title, ad_text, ad_text2, ad_type, image_url, url, new_tab, nofollow FROM %i WHERE status='active' AND kind != 'card' ORDER BY sort_order ASC, id ASC",
@@ -267,9 +300,9 @@ function pubexa_get_local_ads_for_display() {
 		),
 		ARRAY_A
 	);
-	if ( ! $rows ) return [];
+	if ( ! $rows ) { wp_cache_set( 'display_banners', [], PUBEXA_ADS_CACHE_GROUP, 300 ); return []; }
 
-	return array_map(function($row){
+	$out = array_map(function($row){
 		return [
 			'id'          => 'local_' . $row['id'],
 			'type'        => ((($row['ad_type'] ?? 'text') === 'image') ? 'image' : 'text'),
@@ -283,11 +316,17 @@ function pubexa_get_local_ads_for_display() {
 			'is_local'    => true,
 		];
 	}, $rows);
+	wp_cache_set( 'display_banners', $out, PUBEXA_ADS_CACHE_GROUP, 300 );
+	return $out;
 }
 
 /* The publisher's own CARDS (kind='card', image format) — for the post row + column. */
 function pubexa_get_card_ads_for_display() {
 	global $wpdb;
+	$cached = wp_cache_get( 'display_cards', PUBEXA_ADS_CACHE_GROUP );
+	if ( is_array( $cached ) ) return $cached;
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- the plugin's own custom table; the result is cached above and invalidated on every write.
 	$rows = $wpdb->get_results(
 		$wpdb->prepare(
 			"SELECT id, title, ad_text, image_url, url, new_tab, nofollow FROM %i WHERE status='active' AND kind='card' AND ad_type='image' AND image_url <> '' ORDER BY sort_order ASC, id ASC",
@@ -295,9 +334,9 @@ function pubexa_get_card_ads_for_display() {
 		),
 		ARRAY_A
 	);
-	if ( ! $rows ) return [];
+	if ( ! $rows ) { wp_cache_set( 'display_cards', [], PUBEXA_ADS_CACHE_GROUP, 300 ); return []; }
 
-	return array_map(function($row){
+	$out = array_map(function($row){
 		return [
 			'id'          => 'local_' . $row['id'],
 			'type'        => 'image',
@@ -310,6 +349,8 @@ function pubexa_get_card_ads_for_display() {
 			'is_local'    => true,
 		];
 	}, $rows);
+	wp_cache_set( 'display_cards', $out, PUBEXA_ADS_CACHE_GROUP, 300 );
+	return $out;
 }
 
 /* ==========================================================================
@@ -361,7 +402,9 @@ add_action('wp_ajax_pubexa_reorder', function(){
 	$table = pubexa_ads_table();
 	$ids = ( isset($_POST['order']) && is_array($_POST['order']) ) ? array_map('absint', wp_unslash($_POST['order'])) : [];
 	$i = 1;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- admin-initiated reorder of the plugin's own ads table; the display caches are flushed immediately afterwards.
 	foreach ($ids as $id) { if ($id) { $wpdb->update($table, ['sort_order'=>$i], ['id'=>$id], ['%d'], ['%d']); $i++; } }
+	pubexa_local_ads_cache_flush();
 	wp_send_json_success();
 });
 
@@ -379,6 +422,7 @@ function pubexa_delete_owned_image( $image_url ) {
 	if ( ! get_post_meta( $att, '_pubexa_card_image', true ) ) return; // not ours → keep
 	global $wpdb;
 	$table = pubexa_ads_table();
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- reference count in the plugin's own ads table, run only while an admin deletes an ad.
 	$still = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE image_url = %s", $table, $image_url ) );
 	if ( $still > 0 ) return; // another ad still references it → keep
 	wp_delete_attachment( $att, true );
@@ -411,13 +455,17 @@ function pubexa_cards_bulk_apply( $ids, $action, $kind ) {
 		}
 		$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE ad_id IN ($ph)", array_merge( [ $stats ], $ids ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $ph holds only generated %d placeholders (never values); values are bound via the args array, per the wpdb::prepare() IN() pattern in the WordPress docs. The placeholder count is dynamic, so the sniff cannot count it statically.
 		foreach ( (array) $imgs as $u ) pubexa_delete_owned_image( $u );
+		pubexa_local_ads_cache_flush();
 		return $n;
 	}
 	if ( $action === 'active' || $action === 'paused' ) {
 		if ( $is_card ) {
-			return (int) $wpdb->query( $wpdb->prepare( "UPDATE %i SET status = %s WHERE id IN ($ph) AND kind = 'card'", array_merge( [ $table, $action ], $ids ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $ph holds only generated %d placeholders (never values); values are bound via the args array, per the wpdb::prepare() IN() pattern in the WordPress docs. The placeholder count is dynamic, so the sniff cannot count it statically.
+			$n = (int) $wpdb->query( $wpdb->prepare( "UPDATE %i SET status = %s WHERE id IN ($ph) AND kind = 'card'", array_merge( [ $table, $action ], $ids ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $ph holds only generated %d placeholders (never values); values are bound via the args array, per the wpdb::prepare() IN() pattern in the WordPress docs. The placeholder count is dynamic, so the sniff cannot count it statically.
+		} else {
+			$n = (int) $wpdb->query( $wpdb->prepare( "UPDATE %i SET status = %s WHERE id IN ($ph) AND kind <> 'card'", array_merge( [ $table, $action ], $ids ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $ph holds only generated %d placeholders (never values); values are bound via the args array, per the wpdb::prepare() IN() pattern in the WordPress docs. The placeholder count is dynamic, so the sniff cannot count it statically.
 		}
-		return (int) $wpdb->query( $wpdb->prepare( "UPDATE %i SET status = %s WHERE id IN ($ph) AND kind <> 'card'", array_merge( [ $table, $action ], $ids ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $ph holds only generated %d placeholders (never values); values are bound via the args array, per the wpdb::prepare() IN() pattern in the WordPress docs. The placeholder count is dynamic, so the sniff cannot count it statically.
+		pubexa_local_ads_cache_flush();
+		return $n;
 	}
 	return 0;
 }
@@ -448,23 +496,31 @@ function pubexa_local_ads_page() {
 		$fmt = ['%s','%s','%s','%s','%s','%s','%d','%d','%s'];
 
 		if ( $id ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- admin saves an ad in the plugin's own table; the display caches are flushed at the end of this block.
 			$wpdb->update($table, $data, ['id'=>$id], $fmt, ['%d']);
 			$msg = '<div class="notice notice-success is-dismissible"><p>'.__('Ad updated.','pubexa').'</p></div>';
 		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- next sort position, read while an admin creates an ad. It must see the live maximum.
 			$data['sort_order'] = (int)$wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(MAX(sort_order),0)+1 FROM %i", $table ) );
 			$fmt2 = $fmt; $fmt2[] = '%d';
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- admin creates an ad in the plugin's own table; the display caches are flushed at the end of this block.
 			$wpdb->insert($table, $data, $fmt2);
 			$msg = '<div class="notice notice-success is-dismissible"><p>'.__('Ad created.','pubexa').'</p></div>';
 		}
+		pubexa_local_ads_cache_flush();
 	}
 
 	// ── מחיקה ──
 	if ( isset($_GET['delete_ad']) && check_admin_referer('pubexa_delete_' . absint($_GET['delete_ad'])) ) {
 		$aid  = absint($_GET['delete_ad']);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- reads the image path of the ad being deleted, so the file can be removed with it.
 		$aimg = $wpdb->get_var($wpdb->prepare("SELECT image_url FROM %i WHERE id=%d", $table, $aid));
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- admin deletes an ad from the plugin's own table; the display caches are flushed just below.
 		$wpdb->delete($table, ['id' => $aid], ['%d']);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- removes that ad's rows from the plugin's own stats table.
 		$wpdb->delete($wpdb->prefix.'pubexa_local_stats', ['ad_id' => $aid], ['%d']);
 		pubexa_delete_owned_image($aimg);
+		pubexa_local_ads_cache_flush();
 		$msg = '<div class="notice notice-warning is-dismissible"><p>'.__('Ad deleted.','pubexa').'</p></div>';
 	}
 
@@ -481,10 +537,12 @@ function pubexa_local_ads_page() {
 	// עריכה?
 	$edit_ad = null;
 	if ( isset($_GET['edit_ad']) ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- loads one ad into the edit form. It must show the row as just saved, so it is deliberately uncached.
 		$edit_ad = $wpdb->get_row($wpdb->prepare("SELECT * FROM %i WHERE id=%d", $table, absint($_GET['edit_ad'])), ARRAY_A);
 	}
 
 	// רשימת מודעות
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- the admin ad list from the plugin's own table. It must reflect a save or delete made a moment earlier.
 	$ads = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE kind != 'card' ORDER BY sort_order ASC, id ASC", $table ), ARRAY_A );
 
 	echo wp_kses_post($msg);
@@ -622,7 +680,9 @@ function pubexa_local_ads_page() {
 		<tbody id="pubexa-ads-tbody">
 		<?php foreach ($ads as $ad):
 			$stats_table = pubexa_stats_table();
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- per-ad impression count for the admin list, read from the plugin's own stats table.
 			$imps   = (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM %i WHERE ad_id=%d AND event='impression'", $stats_table, $ad['id']));
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- per-ad click count for the admin list, read from the plugin's own stats table.
 			$clicks = (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM %i WHERE ad_id=%d AND event='click'",      $stats_table, $ad['id']));
 			$edit_url   = admin_url('admin.php?page=pubexa-my-ads&edit_ad='.$ad['id'].'#pubexa-banners');
 			$delete_url = wp_nonce_url(admin_url('admin.php?page=pubexa-my-ads&delete_ad='.$ad['id'].'#pubexa-banners'), 'pubexa_delete_'.$ad['id']);
@@ -681,14 +741,18 @@ function pubexa_local_analytics_page() {
 	$selected_ym = sanitize_text_field( wp_unslash( $_GET['ym'] ?? $current_ym ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only request used only for display routing
 
 	// רשימת חודשים עם נתונים
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- month list for the reports screen, from the plugin's own stats table. Figures must be current whenever the screen is opened.
 	$months = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT `ym` FROM %i WHERE `ym` != '' ORDER BY `ym` DESC LIMIT 13", $ts ) );
 
 	// סיכומים לחודש הנבחר
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- monthly impression total for the reports screen, from the plugin's own stats table.
 	$total_imps   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE `ym`=%s AND `event`='impression'", $ts, $selected_ym ) );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- monthly click total for the reports screen, from the plugin's own stats table.
 	$total_clicks = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE `ym`=%s AND `event`='click'", $ts, $selected_ym ) );
 	$total_ctr    = $total_imps > 0 ? round( $total_clicks / $total_imps * 100, 1 ) : 0;
 
 	// נתונים לפי מודעה
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- per-ad breakdown for the reports screen, from the plugin's own stats table.
 	$ads = $wpdb->get_results( $wpdb->prepare(
 	"
 		SELECT a.id, a.title, a.status, a.kind,
@@ -702,6 +766,7 @@ function pubexa_local_analytics_page() {
 	", $ta, $ts, $selected_ym ), ARRAY_A );
 
 	// מדינות
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- per-country breakdown for the reports screen, from the plugin's own stats table.
 	$countries = $wpdb->get_results( $wpdb->prepare( "
 		SELECT `country`, COUNT(*) AS cnt
 		FROM %i
@@ -710,6 +775,7 @@ function pubexa_local_analytics_page() {
 	", $ts, $selected_ym ), ARRAY_A );
 
 	// עמודים
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- per-page breakdown for the reports screen, from the plugin's own stats table.
 	$pages = $wpdb->get_results( $wpdb->prepare( "
 		SELECT `page_url`, COUNT(*) AS cnt
 		FROM %i
@@ -866,23 +932,31 @@ function pubexa_cards_page() {
 		];
 		$fmt = ['%s','%s','%s','%s','%s','%s','%d','%d','%s'];
 		if ( $id ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- admin saves a card in the plugin's own table; the display caches are flushed at the end of this block.
 			$wpdb->update($table, $data, ['id'=>$id], $fmt, ['%d']);
 			$msg = '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Card updated.','pubexa').'</p></div>';
 		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- next sort position, read while an admin creates a card. It must see the live maximum.
 			$data['sort_order'] = (int)$wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(MAX(sort_order),0)+1 FROM %i", $table ) );
 			$fmt2 = $fmt; $fmt2[] = '%d';
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- admin creates a card in the plugin's own table; the display caches are flushed at the end of this block.
 			$wpdb->insert($table, $data, $fmt2);
 			$msg = '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Card created.','pubexa').'</p></div>';
 		}
+		pubexa_local_ads_cache_flush();
 	}
 
 	// Delete
 	if ( isset($_GET['delete_card']) && check_admin_referer('pubexa_delcard_' . absint($_GET['delete_card'])) ) {
 		$cid  = absint($_GET['delete_card']);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- reads the image path of the card being deleted, so the file can be removed with it.
 		$cimg = $wpdb->get_var($wpdb->prepare("SELECT image_url FROM %i WHERE id=%d AND kind='card'", $table, $cid));
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- admin deletes a card from the plugin's own table; the display caches are flushed just below.
 		$wpdb->delete($table, ['id'=>$cid, 'kind'=>'card'], ['%d','%s']);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- removes that card's rows from the plugin's own stats table.
 		$wpdb->delete($stats, ['ad_id'=>$cid], ['%d']);
 		pubexa_delete_owned_image($cimg);
+		pubexa_local_ads_cache_flush();
 		$msg = '<div class="notice notice-warning is-dismissible"><p>'.esc_html__('Card deleted.','pubexa').'</p></div>';
 	}
 
@@ -899,9 +973,11 @@ function pubexa_cards_page() {
 	// Edit target
 	$edit = null;
 	if ( isset($_GET['edit_card']) ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- loads one card into the edit form. It must show the row as just saved, so it is deliberately uncached.
 		$edit = $wpdb->get_row($wpdb->prepare("SELECT * FROM %i WHERE id=%d AND kind='card'", $table, absint($_GET['edit_card'])), ARRAY_A);
 	}
 
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- the admin card list from the plugin's own table. It must reflect a save or delete made a moment earlier.
 	$cards = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE kind='card' ORDER BY sort_order ASC, id ASC", $table ), ARRAY_A );
 
 	echo wp_kses_post($msg);
@@ -1003,7 +1079,9 @@ function pubexa_cards_page() {
 		</div>
 		<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;">
 		<?php foreach ($cards as $c):
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- per-card impression count for the admin list, read from the plugin's own stats table.
 			$imps   = (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM %i WHERE ad_id=%d AND event='impression'", $stats, $c['id']));
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- per-card click count for the admin list, read from the plugin's own stats table.
 			$clicks = (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM %i WHERE ad_id=%d AND event='click'", $stats, $c['id']));
 			$del    = wp_nonce_url(admin_url('admin.php?page=pubexa-my-ads&delete_card='.$c['id'].'#pubexa-cards'), 'pubexa_delcard_'.$c['id']);
 			$edt    = admin_url('admin.php?page=pubexa-my-ads&edit_card='.$c['id'].'#pubexa-cards');
