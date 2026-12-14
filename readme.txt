@@ -4,7 +4,7 @@ Tags: adsense alternative, ad manager, ads, monetization, ad network
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.7.3
+Stable tag: 1.7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -240,6 +240,10 @@ Publisher Terms: https://info.pubexa.com/publisher-terms-of-service/ — Privacy
 
 
 == Changelog ==
+
+= 1.7.4 =
+* My Ads screen: "Promote an article" now sits in its own box above the card form, so it is clearly a helper and not part of the card itself.
+* The "Open in new tab" and "nofollow sponsored" options no longer break across lines.
 
 = 1.7.3 =
 * Maintenance release.

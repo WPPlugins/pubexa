@@ -3,7 +3,7 @@
  * Plugin Name:       PubExa
  * Plugin URI:        https://pubexa.com/plugin.html
  * Description:       Mobile-first contextual ad tabs on scroll, plus card units placed automatically or by shortcode. Per-page opt-outs from the editor sidebar. Connects only to the PubExa Ad server.
- * Version:           1.7.3
+ * Version:           1.7.4
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            PubExa LLC
@@ -12,7 +12,7 @@
  * Text Domain:       pubexa
  */
 if(!defined('ABSPATH')){exit;}
-define('PUBEXA_VERSION','1.7.3');
+define('PUBEXA_VERSION','1.7.4');
 define('PUBEXA_FILE',__FILE__);
 define('PUBEXA_DIR',plugin_dir_path(__FILE__));
 define('PUBEXA_SLUG','pubexa');

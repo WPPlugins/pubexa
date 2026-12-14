@@ -616,11 +616,11 @@ function pubexa_local_ads_page() {
 			<tr>
 				<th><?php esc_html_e('Options','pubexa'); ?></th>
 				<td>
-					<label style="margin-left:16px;">
+					<label style="display:inline-block;white-space:nowrap;margin:0 16px 6px 0;">
 						<input type="checkbox" name="new_tab" value="1" <?php checked(!$edit_ad || $edit_ad['new_tab']); ?> />
 						<?php esc_html_e('Open in new tab','pubexa'); ?>
 					</label>
-					<label>
+					<label style="display:inline-block;white-space:nowrap;margin:0 0 6px 0;">
 						<input type="checkbox" name="nofollow" value="1" <?php checked(!$edit_ad || $edit_ad['nofollow']); ?> />
 						<?php esc_html_e('Add rel="nofollow sponsored"','pubexa'); ?>
 					</label>
@@ -989,18 +989,19 @@ function pubexa_cards_page() {
 	<h2 style="margin-top:0;"><?php echo $edit ? esc_html__('Edit card','pubexa') : esc_html__('Add a card','pubexa'); ?></h2>
 	<p class="description" style="max-width:660px;margin-bottom:14px;"><?php esc_html_e('These are your own cards. They appear inside the post row and the sidebar column, blended with PubExa network ads. Each card is an image with a title, a short line of text and a link — perfect for promoting your own articles or your affiliate links.','pubexa'); ?></p>
 
+	<div class="pubexa-promote-box" style="background:#fff;border:1px solid #ddd;padding:20px;border-radius:8px;max-width:660px;margin-bottom:18px;">
+		<div style="font-weight:600;font-size:14px;margin-bottom:6px;"><?php esc_html_e('Promote an article','pubexa'); ?></div>
+		<div style="font-size:12px;color:#555;margin-bottom:8px;"><?php esc_html_e('Paste a link to an article and we will pull its image, title and summary into the card form below — then review and save. Images already on your own site are referenced directly; images from another site are saved to your Media Library.','pubexa'); ?></div>
+		<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+			<input type="url" id="pc_fetch_url" class="regular-text" dir="ltr" placeholder="https://yoursite.com/your-article" style="max-width:420px;flex:1;" />
+			<button type="button" class="button" id="pc_fetch_btn"><?php esc_html_e('Fetch details','pubexa'); ?></button>
+			<span id="pc_fetch_status" style="font-size:12px;color:#666;"></span>
+		</div>
+	</div>
+
 	<form method="post" action="<?php echo esc_url(admin_url('admin.php?page=pubexa-my-ads').'#pubexa-cards'); ?>" style="background:#fff;border:1px solid #ddd;padding:20px;border-radius:8px;max-width:660px;margin-bottom:30px;">
 		<?php wp_nonce_field('pubexa_cards'); ?>
 		<input type="hidden" name="card_id" value="<?php echo $edit ? esc_attr($edit['id']) : 0; ?>" />
-		<div style="background:#f6f9ff;border:1px solid #d3e0f5;border-radius:8px;padding:14px 16px;margin-bottom:18px;">
-			<div style="font-weight:600;margin-bottom:6px;"><?php esc_html_e('Promote an article','pubexa'); ?></div>
-			<div style="font-size:12px;color:#555;margin-bottom:8px;"><?php esc_html_e('Paste a link to an article and we will pull its image, title and summary into the card below — then review and save. Images already on your own site are referenced directly; images from another site are saved to your Media Library.','pubexa'); ?></div>
-			<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-				<input type="url" id="pc_fetch_url" class="regular-text" dir="ltr" placeholder="https://yoursite.com/your-article" style="max-width:420px;flex:1;" />
-				<button type="button" class="button" id="pc_fetch_btn"><?php esc_html_e('Fetch details','pubexa'); ?></button>
-				<span id="pc_fetch_status" style="font-size:12px;color:#666;"></span>
-			</div>
-		</div>
 		<table class="form-table" role="presentation">
 			<tr>
 				<th><label for="pc_image"><?php esc_html_e('Card image','pubexa'); ?></label></th>
@@ -1041,8 +1042,8 @@ function pubexa_cards_page() {
 			<tr>
 				<th><?php esc_html_e('Options','pubexa'); ?></th>
 				<td>
-					<label style="margin-right:16px;"><input type="checkbox" name="new_tab" value="1" <?php checked(!$edit || $edit['new_tab']); ?> /> <?php esc_html_e('Open in new tab','pubexa'); ?></label>
-					<label><input type="checkbox" name="nofollow" value="1" <?php checked($edit && !empty($edit['nofollow'])); ?> /> <?php esc_html_e('Add rel="nofollow sponsored"','pubexa'); ?></label>
+					<label style="display:inline-block;white-space:nowrap;margin:0 16px 6px 0;"><input type="checkbox" name="new_tab" value="1" <?php checked(!$edit || $edit['new_tab']); ?> /> <?php esc_html_e('Open in new tab','pubexa'); ?></label>
+					<label style="display:inline-block;white-space:nowrap;margin:0 0 6px 0;"><input type="checkbox" name="nofollow" value="1" <?php checked($edit && !empty($edit['nofollow'])); ?> /> <?php esc_html_e('Add rel="nofollow sponsored"','pubexa'); ?></label>
 				</td>
 			</tr>
 			<tr>
