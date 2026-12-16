@@ -2,9 +2,9 @@
 Contributors: progameinc
 Tags: adsense alternative, ad manager, ads, monetization, ad network
 Requires at least: 6.2
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.7.4
+Stable tag: 1.7.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -240,6 +240,10 @@ Publisher Terms: https://info.pubexa.com/publisher-terms-of-service/ — Privacy
 
 
 == Changelog ==
+
+= 1.7.5 =
+* Transfer: cards now arrive as cards. Until now an imported card landed among the tab banners and showed as a large square inside the mobile tabs. The export file now records whether each ad is a tab banner or a card, and keeps the order of your ads.
+* Transfer: files made by earlier versions are handled too. When the file does not say, an image ad whose picture is not tab-shaped is imported as a card.
 
 = 1.7.4 =
 * My Ads screen: "Promote an article" now sits in its own box above the card form, so it is clearly a helper and not part of the card itself.

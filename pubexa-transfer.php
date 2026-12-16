@@ -95,7 +95,7 @@ function pubexa_transfer_handle_export() {
 /** The ad columns that travel between sites. The primary key and the counters
  *  deliberately stay behind: an imported ad starts fresh on the new site. */
 function pubexa_transfer_ad_columns() {
-	return array( 'title', 'ad_text', 'ad_text2', 'url', 'ad_type', 'image_url', 'new_tab', 'nofollow', 'status' );
+	return array( 'title', 'ad_text', 'ad_text2', 'url', 'ad_type', 'kind', 'sort_order', 'image_url', 'new_tab', 'nofollow', 'status' );
 }
 
 /** Read every local ad; optionally inline each image as base64 so the file is self-contained. */
@@ -341,11 +341,17 @@ function pubexa_transfer_apply_ads( $ads, $mode ) {
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i', $table ) );
 	}
 
+	// Imported ads go after whatever this site already has, in the source order.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- one-off admin import into the plugin's own table; name bound with %i.
+	$base = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(MAX(sort_order),0) FROM %i', $table ) );
+
 	$count = 0;
+	$i     = 0;
 	foreach ( $ads as $ad ) {
 		if ( ! is_array( $ad ) ) {
 			continue;
 		}
+		$i++;
 
 		$image_url = isset( $ad['image_url'] ) ? esc_url_raw( (string) $ad['image_url'] ) : '';
 		if ( ! empty( $ad['image_data'] ) && ! empty( $ad['image_name'] ) ) {
@@ -355,20 +361,25 @@ function pubexa_transfer_apply_ads( $ads, $mode ) {
 			}
 		}
 
+		$ad_type = ( isset( $ad['ad_type'] ) && 'image' === $ad['ad_type'] ) ? 'image' : 'text';
+		$kind    = pubexa_transfer_ad_kind( $ad, $ad_type, $image_url );
+
 		$row = array(
 			'title'     => sanitize_text_field( isset( $ad['title'] ) ? (string) $ad['title'] : '' ),
 			'ad_text'   => sanitize_text_field( isset( $ad['ad_text'] ) ? (string) $ad['ad_text'] : '' ),
 			'ad_text2'  => sanitize_text_field( isset( $ad['ad_text2'] ) ? (string) $ad['ad_text2'] : '' ),
 			'url'       => esc_url_raw( isset( $ad['url'] ) ? (string) $ad['url'] : '' ),
-			'ad_type'   => ( isset( $ad['ad_type'] ) && 'image' === $ad['ad_type'] ) ? 'image' : 'text',
-			'image_url' => $image_url,
-			'new_tab'   => ( isset( $ad['new_tab'] ) && ! $ad['new_tab'] ) ? 0 : 1,
-			'nofollow'  => ( isset( $ad['nofollow'] ) && ! $ad['nofollow'] ) ? 0 : 1,
-			'status'    => ( isset( $ad['status'] ) && 'paused' === $ad['status'] ) ? 'paused' : 'active',
+			'ad_type'    => $ad_type,
+			'kind'       => $kind,
+			'sort_order' => $base + $i,
+			'image_url'  => $image_url,
+			'new_tab'    => ( isset( $ad['new_tab'] ) && ! $ad['new_tab'] ) ? 0 : 1,
+			'nofollow'   => ( isset( $ad['nofollow'] ) && ! $ad['nofollow'] ) ? 0 : 1,
+			'status'     => ( isset( $ad['status'] ) && 'paused' === $ad['status'] ) ? 'paused' : 'active',
 		);
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- admin-initiated insert into the plugin's own table.
-		$ok = $wpdb->insert( $table, $row, array( '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%s' ) );
+		$ok = $wpdb->insert( $table, $row, array( '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%d', '%d', '%s' ) );
 		if ( $ok ) {
 			$count++;
 		}
@@ -377,6 +388,52 @@ function pubexa_transfer_apply_ads( $ads, $mode ) {
 		pubexa_local_ads_cache_flush();
 	}
 	return $count;
+}
+
+/**
+ * Decide whether an imported ad is a card or a tab banner.
+ *
+ * Files exported by 1.7.4 and earlier did not carry the `kind` column, so every
+ * card arrived as a tab banner and showed as a big square inside the mobile tabs.
+ * When the file says, trust it. When it does not, an image ad is a card if its
+ * picture is not tab-shaped: tabs are 3.2:1 (320x100), cards are 16:9 or 1:1.
+ * A text ad is always a tab banner — cards are image-only.
+ */
+function pubexa_transfer_ad_kind( $ad, $ad_type, $image_url ) {
+	if ( isset( $ad['kind'] ) && in_array( $ad['kind'], array( 'card', 'banner' ), true ) ) {
+		return ( 'card' === $ad['kind'] && 'image' !== $ad_type ) ? 'banner' : $ad['kind'];
+	}
+	if ( 'image' !== $ad_type || '' === $image_url ) {
+		return 'banner';
+	}
+
+	$w = 0;
+	$h = 0;
+	if ( ! empty( $ad['image_data'] ) ) {
+		$bytes = base64_decode( (string) $ad['image_data'], true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- decoding our own export payload.
+		if ( $bytes ) {
+			$size = function_exists( 'getimagesizefromstring' ) ? @getimagesizefromstring( $bytes ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- unknown image bytes; a failed read just means "cannot tell".
+			if ( $size ) {
+				$w = (int) $size[0];
+				$h = (int) $size[1];
+			}
+		}
+	}
+	if ( ! $w || ! $h ) {
+		$path = pubexa_transfer_local_path( $image_url );
+		if ( $path && file_exists( $path ) ) {
+			$size = @getimagesize( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- unknown image file; a failed read just means "cannot tell".
+			if ( $size ) {
+				$w = (int) $size[0];
+				$h = (int) $size[1];
+			}
+		}
+	}
+	if ( ! $w || ! $h ) {
+		return 'banner';
+	}
+	// Tab banners are 3.2:1; anything narrower than 2.5:1 is a card shape.
+	return ( ( $w / $h ) < 2.5 ) ? 'card' : 'banner';
 }
 
 /** Write a base64 image into the media library and return its URL, or false. */
