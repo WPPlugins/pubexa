@@ -6,9 +6,24 @@
     var CFG = window.PubExaServe || {};
     var SERVE_URL = CFG.url || '', SERVE_SID = CFG.sid || '', SERVE_PAGE = CFG.page || {};
 
-    function serve() {
-        if (window.__pubexaTabsP) return window.__pubexaTabsP;
-        var body = {
+    /* Batches: the first request is batch 1; as the reader scrolls near the end
+       of the tabs, follow-up batches are fetched (server 3432d71+). Batches are
+       cached here so the top and bottom strips share them and never ask twice. */
+    var ST = { batches: [], more: false, inflight: null, received: [], last: 0 };
+
+    function remember(d) {
+        var ads = (d && Array.isArray(d.ads)) ? d.ads : [];
+        for (var i = 0; i < ads.length; i++) {
+            if (ads[i] && ads[i].delivery_id) ST.received.push(String(ads[i].delivery_id));
+        }
+        // Old servers don't send more_available: then there are no follow-ups.
+        ST.more = !!(d && d.more_available === true && !d.rate_limited);
+        ST.batches.push(ads);
+        return ads;
+    }
+
+    function body(batchNo) {
+        var b = {
             site_id: SERVE_SID,
             mode: 'mobile_tabs',
             visitor_id: (window.pubexaVid ? window.pubexaVid() : ''),
@@ -26,15 +41,41 @@
             placement: { container_width: null, container_height: null },
             geo: { permission: 'none', source: 'none' }
         };
-        window.__pubexaTabsP = fetch(SERVE_URL, {
+        b.batch = batchNo;
+        if (batchNo > 1) b.exclude_delivery_ids = ST.received.slice(-200);
+        return b;
+    }
+
+    function post(batchNo) {
+        return fetch(SERVE_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-            keepalive: true
+            body: JSON.stringify(body(batchNo)),
+            keepalive: batchNo === 1
         }).then(function (r) { return r.ok ? r.json() : null; })
-          .then(function (d) { return (d && Array.isArray(d.ads)) ? d.ads : []; })
-          .catch(function () { return []; });
+          .then(function (d) { return remember(d); })
+          .catch(function () { ST.more = false; ST.batches.push([]); return []; });
+    }
+
+    function serve() {
+        if (window.__pubexaTabsP) return window.__pubexaTabsP;
+        ST.last = Date.now();
+        window.__pubexaTabsP = post(1);
         return window.__pubexaTabsP;
+    }
+
+    /* Batch k (0-based; 0 is the first request). Resolves to the raw ads of that
+       batch, or null when no further batch exists for this page view. */
+    function batch(k) {
+        if (ST.batches[k]) return Promise.resolve(ST.batches[k]);
+        if (ST.inflight) return ST.inflight.then(function () { return batch(k); });
+        if (!ST.more || k !== ST.batches.length) return Promise.resolve(null);
+        // The server refuses follow-ups closer than 1.5 s apart; keep 2 s.
+        var wait = Math.max(0, ST.last + 2000 - Date.now());
+        ST.inflight = new Promise(function (res) { setTimeout(res, wait); })
+            .then(function () { ST.last = Date.now(); return post(k + 1); })
+            .then(function (ads) { ST.inflight = null; return ads; });
+        return ST.inflight;
     }
 
     /* Mirrors the PHP remote-ad mapping + the mobile-tab image filter:
@@ -78,5 +119,5 @@
         return b;
     }
 
-    window.__pubexaTabs = { serve: serve, map: map, interleave: interleave, bottom: bottom };
+    window.__pubexaTabs = { serve: serve, batch: batch, map: map, interleave: interleave, bottom: bottom };
 })();

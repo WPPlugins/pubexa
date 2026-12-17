@@ -62,6 +62,7 @@
             el.style.transform = getTx(p);
             if (p >= 1 && !impressions[ad.id]) { impressions[ad.id] = true; track(ad.id, 'impression', ad.is_local); }
         }
+        maybeExtend(sy);
     }
 
     function makeTab(ad, idx) {
@@ -128,8 +129,56 @@
     function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;'); }
     function trunc(s, n) { s = String(s); return s.length > n ? s.substring(0, n) + '…' : s; }
 
+    /* More tabs as the reader keeps scrolling: when the last few tabs are near,
+       fetch the next network batch; when there is none, repeat earlier ads so the
+       strip keeps going to the end of the page. A repeated ad is never counted
+       again (one impression per ad per page view). */
+    var MAX_TABS = 200, LOOKAHEAD = 3, consumed = 1, extending = false, done = false, pool = [], seen = {}, recycleAt = 0;
+
+    function append(list) {
+        for (var j = 0; j < list.length && ADS.length < MAX_TABS; j++) {
+            var ad = list[j]; if (!ad) continue;
+            if (!seen[ad.id]) { seen[ad.id] = true; pool.push(ad); }
+            ADS.push(ad); tabs.push(makeTab(ad, ADS.length - 1));
+        }
+    }
+
+    function recycle() {
+        var live = pool.filter(function (a) { return !dismissed[a.id]; });
+        if (!live.length) return false;
+        var add = [];
+        for (var j = 0; j < 10; j++) add.push(live[(recycleAt + j) % live.length]);
+        recycleAt += 10;
+        append(add);
+        return true;
+    }
+
+    function maybeExtend(sy) {
+        if (done || extending || !ADS.length || ADS.length >= MAX_TABS) return;
+        if (sy < (ADS.length - LOOKAHEAD) * GAP) return;
+        extending = true;
+        var api = window.__pubexaTabs;
+        if (SERVE_CLIENT && api && api.batch) {
+            api.batch(consumed).then(function (raw) {
+                var net = (raw && raw.length) ? api.map(raw) : [];
+                if (raw) consumed++;
+                if (net.length) {
+                    var add = IS_HYBRID ? api.interleave(EMBEDDED_LOCAL, net) : net;
+                    append(add);
+                } else if (!recycle()) {
+                    done = true;
+                }
+                extending = false;
+                onScroll();
+            }, function () { if (!recycle()) done = true; extending = false; });
+        } else {
+            if (!recycle()) done = true;
+            extending = false;
+        }
+    }
+
     function init() {
-        ADS.forEach(function (ad, i) { tabs.push(makeTab(ad, i)); });
+        ADS.forEach(function (ad, i) { tabs.push(makeTab(ad, i)); if (!seen[ad.id]) { seen[ad.id] = true; pool.push(ad); } });
         recalcH();
         /* Visual Viewport API for Android Chrome */
         if (window.visualViewport) {

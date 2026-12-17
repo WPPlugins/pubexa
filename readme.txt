@@ -4,7 +4,7 @@ Tags: adsense alternative, ad manager, ads, monetization, ad network
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.7.5
+Stable tag: 1.7.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -240,6 +240,10 @@ Publisher Terms: https://info.pubexa.com/publisher-terms-of-service/ — Privacy
 
 
 == Changelog ==
+
+= 1.7.6 =
+* Mobile tabs keep going to the end of the page. When the reader nears the last tab, the next set of network ads is loaded in the background (up to the limit set by the network), and when no new ads are left the earlier ones are shown again. A repeated ad is never counted twice.
+* Tested with WordPress 7.2.
 
 = 1.7.5 =
 * Transfer: cards now arrive as cards. Until now an imported card landed among the tab banners and showed as a large square inside the mobile tabs. The export file now records whether each ad is a tab banner or a card, and keeps the order of your ads.
